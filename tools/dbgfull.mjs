@@ -2,7 +2,7 @@
 // serves ../web via a tiny static server, drives window.demo.renderAt(t) through CDP.
 import {spawn} from 'child_process';import fs from 'fs';import http from 'http';import path from 'path';import {fileURLToPath} from 'url';
 const here=path.dirname(fileURLToPath(import.meta.url)),root=path.join(here,'../web');
-const out='/tmp/dbgout';
+const out=process.env.HOME + '/tmp/claude/dbgout';
 const mime={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.3ds':'application/octet-stream','.xm':'application/octet-stream','.css':'text/css'};
 const srv=http.createServer((q,r)=>{let p=path.join(root,decodeURIComponent(q.url.split('?')[0]));if(p.endsWith('/'))p+='index.html';fs.readFile(p,(e,d)=>{if(e){r.writeHead(404);r.end();return;}r.writeHead(200,{'content-type':mime[path.extname(p)]||'application/octet-stream'});r.end(d);});}).listen(0);
 const port=srv.address().port;
