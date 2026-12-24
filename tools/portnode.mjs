@@ -16,5 +16,6 @@ export function decodePNG(b) {   // 8-bit PNGs, any colour type, no interlace ->
 const ctxOf = c => ({ drawImage(im) { c.im = im; }, getImageData() { return c.im.png; }, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} });
 globalThis.window = globalThis; globalThis.document = { createElement: () => { const c = {}; c.getContext = () => ctxOf(c); return c; } };
 globalThis.Image = class { async decode() { this.png = decodePNG(fs.readFileSync(WEB + this.src)); this.width = this.png.width; this.height = this.png.height; } };
-globalThis.fetch = async u => { const b = fs.readFileSync(WEB + u); return { json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+const netFetch = globalThis.fetch;
+globalThis.fetch = async u => { if (/^https?:/.test(u)) return netFetch(u); const b = fs.readFileSync(WEB + u); return { json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
 export async function loadDemo(test = false) { globalThis.demoTest = test; const { Demo } = await import('../web/js/demo.js'), d = new Demo(); await d.load(); return d; }

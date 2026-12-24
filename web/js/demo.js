@@ -82,7 +82,8 @@ export class Demo{
   // All scene clocks of the port already assume the shown frame was rendered 7 ticks before the boundary, hence the correction. Only in test mode (?test=1, the golden grabs) and only for the scenes in FLIPS.
   // Scenes ported exactly (js/port/): the frame of tick T=floor(70t); every 7th tick is a frame of the reference run
   renderExact(t){
-    const K=EVENT_GRID,T=Math.floor(t*70+1e-4),S=exactSceneAt(this.script.events,T,K);if(!S)return false;
+    const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=21*Math.floor(T/21);   // test mode shows page 0 of the original's three pages, drawn on every third frame
+    const S=exactSceneAt(this.script.events,T,K);if(!S)return false;
     this.t=t;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;S.render(this,R,S.local);
     this.draw2D(T);
     this.u32.set(R.fb);this.ctx.putImageData(this.img,0,0);return true;
