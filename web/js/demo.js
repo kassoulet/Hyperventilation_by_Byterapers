@@ -84,9 +84,13 @@ export class Demo{
   renderExact(t){
     const K=EVENT_GRID,T=Math.floor(t*70+1e-4),S=exactSceneAt(this.script.events,T,K);if(!S)return false;
     this.t=t;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;S.render(this,R,S.local);
-    drawLayer(R.fb,this.script,this.tex,T,K,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});
-    this.applyBlur(Math.floor(T/7)/10,0);
+    this.draw2D(T);
     this.u32.set(R.fb);this.ctx.putImageData(this.img,0,0);return true;
+  }
+  // sprites, photos and fader, then the flip's beat blur, at tick T
+  draw2D(T){
+    drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});
+    this.applyBlur(Math.floor(T/7)/10,0);
   }
   renderAt(t,depth=0,raw=false){
     // the tv faces of the original show the previous rendered frame (7 ticks earlier, 320x200 viewport of the other buffer; see 0x42f04): render it first (depth-limited, it is mostly dark by then)
@@ -97,8 +101,11 @@ export class Demo{
     const S0=window.demoTest&&!raw&&this.currentScene(t);const base=S0&&(FLIPS.get(S0.name)??(S0.name==='swirl'&&t<132.9?7:undefined));if(typeof base==='number'){const T=Math.round(t*70);t+=(21*Math.floor(T/21)-T+base)/70;}
     this.call=window.demoTest?3*Math.floor(Math.round(t0*10)/3):Math.round(t0*10);   // call of the original whose output is shown (test mode: the 21-tick buffer ring)
     this.t=t;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;R.fogT=null;
-    const S=this.currentScene(t);
-    if(S)S.render(this,R,t-S.t0,t);
+    const S=window.demoTest?this.currentScene(t):this.currentScene(t-1/70);   // the script runs after the render: a scene's first frame is the one after its record
+    const layer=!window.demoTest&&!raw&&S&&!S.under;                           // the original's own 2D layer over the approximated 3D picture (not in the balls scene, where the sprites lie under the objects)
+    if(S&&layer&&S.name==='portrait'){const room=SCENES.find(x=>x.name==='room');room.render(this,R,t-room.t0,t);}   // the room callback keeps running; the photo comes with the 2D layer
+    else if(S)S.render(this,R,t-S.t0,t);
+    if(layer){this.drawFlares(t);this.draw2D(Math.floor(t*70+1e-4));this.u32.set(R.fb);this.ctx.putImageData(this.img,0,0);return;}
     // 2D layers
     if(!S||S.name!=="portrait")this.drawFlares(t);   // the portrait scene draws the room's flares itself, under the photo
     if(!(S&&S.under&&t<147.55))this.drawSprites(t);
