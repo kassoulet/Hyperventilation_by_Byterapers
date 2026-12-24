@@ -3,7 +3,7 @@ import {parse3DS} from './s3ds.js';
 import {W,H,VY,VH,Tex,Raster,Scene3D,loadTex,drawScene,Camera,norm,rad} from './engine.js';
 import {SCENES,autoMats,setPSeeds} from './scenes.js';
 import {exactSceneAt} from './port/scenes.js';
-import {EVENT_GRID} from './port/clock.js';
+import {EVENT_GRID,chop} from './port/clock.js';
 import {drawLayer,spriteTable} from './port/layer2d.js';
 const XL=0;const FBDEPTH=3;
 const FLIPS=new Map([['lava tunnel',7],['room',7],['portrait',7],['hallu',0],['hallu2',0],['piikit',0],['piikit2',0],['space',0],['blob',7],['photos',0],['balls',7],['tv',7]]);   // scene -> lag (ticks) its clock formula assumes   // scenes whose reference frames show the 21-tick flip lag (checked on 32.5/37.5/42.5 s in the emulator; the other scenes' clocks were fitted with the constant 7-tick lag)
@@ -137,13 +137,13 @@ export class Demo{
       const q=(1-dd)*(sz<20?(sz-10)/10:1);
       for(const [r,g,b,sw,pos] of GHOSTS)blit(lens,159.5-pos*dx,VY+99.5-pos*dy,sw,[Math.trunc(cr/255*q*r),Math.trunc(cg/255*q*g),Math.trunc(cb/255*q*b)],true);}
   }
-  // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the radius is random per call
+  // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the reciprocal of the size is a float rounded toward zero (computed, or from the table 0x16a218 near the borders); the radius is random per call
   applyBlur(t,lag=BLO){t=this.blurT!==undefined?this.blurT:t-lag;
     const B=this.blur;if(!B)return;let lo=0,hi=B.length;while(lo<hi){const m=(lo+hi)>>1;if(B[m][0]<t-1e-4)lo=m+1;else hi=m;}
     const rec=B[lo];if(!rec||rec[0]-t>=0.1||rec[1]<=0)return;const r=rec[1],fb=this.R.fb,tmp=new Uint32Array(W);
     for(let y=0;y<VH;y++){const o=(VY+y)*W;
       for(let x=0;x<W;x++){const a=Math.max(0,x-r),b=Math.min(W-1,x+r),n=b-a+1;let sr=0,sg=0,sb=0;for(let k=a;k<=b;k++){const p=fb[o+k];sr+=p&255;sg+=(p>>8)&255;sb+=(p>>16)&255;}
-        const w=Math.fround(1/n);tmp[x]=0xff000000|((Math.trunc(sb*w)&255)<<16)|((Math.trunc(sg*w)&255)<<8)|(Math.trunc(sr*w)&255);}
+        const w=chop(1/n);tmp[x]=0xff000000|((Math.trunc(chop(sb*w))&255)<<16)|((Math.trunc(chop(sg*w))&255)<<8)|(Math.trunc(chop(sr*w))&255);}
       for(let x=0;x<W;x++)fb[o+x]=tmp[x];}
   }
   drawSprites(t,sa=1){
