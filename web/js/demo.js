@@ -4,7 +4,7 @@ import {W,H,VY,VH,Tex,Raster,Scene3D,loadTex,drawScene,Camera,norm,rad} from './
 import {SCENES,autoMats,setPSeeds} from './scenes.js';
 import {exactSceneAt} from './port/scenes.js';
 import {EVENT_GRID,chop} from './port/clock.js';
-import {drawLayer,spriteTable} from './port/layer2d.js';
+import {drawLayer,flipFlash,spriteTable} from './port/layer2d.js';
 const XL=0;const FBDEPTH=3;
 const FLIPS=new Map([['lava tunnel',7],['room',7],['portrait',7],['hallu',0],['hallu2',0],['piikit',0],['piikit2',0],['space',0],['blob',7],['photos',0],['balls',7],['tv',7]]);   // scene -> lag (ticks) its clock formula assumes   // scenes whose reference frames show the 21-tick flip lag (checked on 32.5/37.5/42.5 s in the emulator; the other scenes' clocks were fitted with the constant 7-tick lag)
 const KICK=[10.137,7.802,5.77,4.044,2.624,1.509,0.703,0.199,0.005];   // degrees, see Demo.kickK
@@ -91,7 +91,7 @@ export class Demo{
   // sprites, photos and fader, then the flip's beat blur, at tick T
   draw2D(T){
     drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});
-    this.applyBlur(Math.floor(T/7)/10,0);
+    this.applyBlur(Math.floor(T/7)/10,0);flipFlash(this.R.fb,T,EVENT_GRID);
   }
   renderAt(t,depth=0,raw=false){
     // the tv faces of the original show the previous rendered frame (7 ticks earlier, 320x200 viewport of the other buffer; see 0x42f04): render it first (depth-limited, it is mostly dark by then)

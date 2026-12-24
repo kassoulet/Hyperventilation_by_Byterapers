@@ -1,7 +1,7 @@
 // layer2d.js - the original's 2D layer (updater 0x22a48): sprites, photos and the screen fader, drawn over a finished 3D/tunnel frame. Integer pixel rules of the original blitters.
 // Framebuffer pixels are 0xffBBGGRR; the demo's viewport is the 320x200 area starting at row VY.
 import {W,VY,VH} from '../engine.js';
-import {layerAt,photoAlpha,faderAlpha,chop} from './clock.js';
+import {eventFrame,layerAt,photoAlpha,faderAlpha,chop} from './clock.js';
 const sat=v=>v>255?255:v,floor0=v=>v<0?0:v;
 const STAMP=1,LIGHT=2;  // sprite kinds: 1 opaque with a transparent colour, 2 added to (or subtracted from) the picture
 const GREY=4,SUBTRACT=8;  // blitter flags (+0x18 of the sprite record); GREY: the 8-bit texel is the brightness itself, no palette (blue channel of the PNG)
@@ -53,3 +53,13 @@ export function drawLayer(fb,script,tex,T,K,jitter){
 // script.json's dump starts 0x10 bytes into the 36-byte records of 0x105dec, so image/x/y sit one record behind kind/alpha/flags/range: put each record back together (43 sprites)
 export function spriteTable(dump){
   const out=[];for(let i=0;i<43;i++){const a=dump[i],b=dump[i+1]||{};out.push({img:a.img,x:a.x,y:a.y,kind:b.kind,alpha:b.alpha,flags:b.flags,range:b.v4});}return out;}
+// White flash of the flip routine (0x296fc): a value set to 255 by the scene change is multiplied by base^ticks before every flip and, while above 2, added to every channel with saturation (0x41daa).
+const FLASHES=[[44.11765,0.96],[72.35294,0.8],[128.49675,0.96]];                                 // song time of the record that starts it, base
+export function flipFlash(fb,T,K){
+  for(const [t,base] of FLASHES){
+    const n=T-eventFrame(t,K);if(n<=0||n>140)continue;const b=Math.fround(base);let v=255;
+    for(let k=n;k>0;k-=K)v=chop(v*Math.pow(b,Math.min(k,K)));
+    if(v<=2)continue;const a=Math.trunc(v);
+    for(let o=VY*W,e=o+W*VH;o<e;o++){const p=fb[o];fb[o]=0xff000000|sat(((p>>16)&255)+a)<<16|sat(((p>>8)&255)+a)<<8|sat((p&255)+a);}
+  }
+}
