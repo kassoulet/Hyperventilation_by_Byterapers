@@ -4,3 +4,7 @@ re/mem*.bin
 re/state.bin
 .claude/
 undefined/
+re/rc/js/*.gen.mjs
+re/rc/js/hyper.it.mjs
+re/rc/js/hyper.trace.mjs
+re/rc/gen.log
