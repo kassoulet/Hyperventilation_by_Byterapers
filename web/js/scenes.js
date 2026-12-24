@@ -92,8 +92,6 @@ function tunnel(d,R,tex,tick,att,shMax,fOff,gam,fDiv){
 const P1=1300,P2=1030,FX=0.0212*Math.PI,FY=0.0301*Math.PI;
 const filAtt=(T)=>[[40*Math.cos((T+P1+40)*FX)+160,40*Math.cos((T+P2+40)*FY)+100,Math.fround(Math.cos((T+200)*0.02)*150*16777216-150)],
   [40*Math.cos((T+P1+20)*FX)+160,40*Math.cos((T+P2+20)*FY)+100,Math.fround(Math.cos(T*0.03)*180*16777216-140)]];
-function swirl1(d,R,t){const gt=Math.round(70*(t-128.6))-7;tunnel(d,R,d.tex['fil'],gt,filAtt,31.99999,700,false,14000);   // scene tick (70 Hz, 0 at 128.6 s) of the call whose output the reference shows: one call behind, plus the 3-call page-flip lag that renderAt adds in test mode (FLIPS)
-  const ot=gt,{S}=S3(d,'morph');S.pose(ot);const cam=S.camera('Camera01',ot);if(cam){cam.focal=cam.pfocal;drawScene(R,S,cam,d.mats('morph'),{frame:ot,t,cull:false,unlit:true});}}   // the object and camera run on the same clock as the grid
 function blit(R,tex,sc,t,zoom,ox,oy){ // full-viewport image with zoom/pan
   const fb=R.fb,d=tex.d;for(let y=0;y<VH;y++){const v=((y-100)/zoom+100+oy)/tex.h;const ty=Math.min(tex.h-1,Math.max(0,(v*tex.h)|0));
     for(let x=0;x<W;x++){const u=((x-160)/zoom+160+ox)/tex.w;const tx=Math.min(tex.w-1,Math.max(0,(u*tex.w)|0));fb[(y+VY)*W+x]=d[ty*tex.w+tx]|0xff000000;}}
@@ -325,6 +323,38 @@ export function lavaTunnel(d,R,T){
         fb[o]=0xff000000|((((P[ti*3+2]*row)>>6)&255)<<16)|((((P[ti*3+1]*row)>>6)&255)<<8)|(((P[ti*3]*row)>>6)&255);cu+=su;cv+=sv;cs+=ss;}
     }}
 }
+// ---- first swirl scene (128.6-132.8 s): callback 0x254a8 = grid 0x2522c (two attractors, same field as the lava tunnel's) -> cell filler -> shade; morph.3ds object on top
+const SW1={fx:0.0212,fy:0.0301,px:1300,py:1030,lag0:40,lag1:20,amp:40,mx:160,my:100,s0:0.02,a0:150,b0:-150,s1:0.03,a1:180,b1:-140,k:16777216,r0:500,r1:200,kf:1/14000};   // 0x101c82-0x101cf6, 0x106614-0x106620
+export function swirl1Grid(T){
+  const F=Math.fround,cos=Math.cos,PI=Math.PI,w1=c(F(SW1.fx)*PI),w2=c(F(SW1.fy)*PI),at=(ph,lag,w,amp,mid)=>c(c(cos(c(c(c(T+ph)+lag)*w))*amp)+mid);
+  const A=[[at(SW1.px,SW1.lag0,w1,SW1.amp,SW1.mx),at(SW1.py,SW1.lag0,w2,SW1.amp,SW1.my),c(c(c(cos(m(T+200,SW1.s0))*SW1.a0)*SW1.k)+SW1.b0)],
+           [at(SW1.px,SW1.lag1,w1,SW1.amp,SW1.mx),at(SW1.py,SW1.lag1,w2,SW1.amp,SW1.my),c(c(c(cos(m(T,SW1.s1))*SW1.a1)*SW1.k)+SW1.b1)]];
+  const NX=41,NY=26,g=new Int32Array(NX*NY*2),sh=new Int32Array(NX*NY);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){
+    let U=0,V=0,s=4194303;
+    for(const [cx,cy,st] of A){const dx=c(i*8-cx),dy=c(j*8-cy),r2=c(c(c(dx*dx)+c(dy*dy))+SW1.r0),inv=c(1/r2);
+      U=c(c(c(dx*st)*inv)+U);V=c(c(c(dy*st)*inv)+V);const f=m(c(r2+SW1.r1),SW1.kf);if(f<1)s=c(s*f);}
+    const k=j*NX+i;g[k*2]=Math.trunc(c(c(i*524288)+U))*256|0;g[k*2+1]=Math.trunc(c(c(j*524288)+V))*256|0;sh[k]=Math.trunc(s)*256|0;}
+  return {g,sh};
+}
+// texture through a grid of (u,v) and brightness, 8x8 cells, colour*row>>shift (cell filler 0x34db4 + shade composer 0x34fb2)
+function fillShaded(R,g,sh,td,shift){
+  const NX=41,fb=R.fb;
+  for(let j=0;j<25;j++)for(let i=0;i<40;i++){
+    const a=(j*NX+i)*2,b=a+2,cc=a+NX*2,e=cc+2,s0=j*NX+i;
+    const dLu=I32(g[cc]-g[a])>>3,dLv=I32(g[cc+1]-g[a+1])>>3,dRu=I32(g[e]-g[b])>>3,dRv=I32(g[e+1]-g[b+1])>>3,dLs=I32(sh[s0+NX]-sh[s0])>>3,dRs=I32(sh[s0+NX+1]-sh[s0+1])>>3;
+    let Lu=g[a],Lv=g[a+1],Ru=g[b],Rv=g[b+1],Ls=sh[s0],Rs=sh[s0+1];
+    for(let k=0;k<8;k++){
+      Lu=I32(Lu+dLu);Lv=I32(Lv+dLv);Ru=I32(Ru+dRu);Rv=I32(Rv+dRv);Ls=I32(Ls+dLs);Rs=I32(Rs+dRs);
+      const su=I32(Ru-Lu)>>19,sv=I32(Rv-Lv)>>19,ss=I32(Rs-Ls)>>19;let cu=Lu>>>16,cv=Lv>>>16,cs=Ls>>>16,o=(VY+j*8+k)*W+i*8;
+      for(let x=0;x<8;x++,o++){const p=td[(((cv>>8)&255)<<8)|((cu>>8)&255)],row=(cs>>8)&255;
+        fb[o]=0xff000000|((((p>>16)&255)*row>>shift&255)<<16)|((((p>>8)&255)*row>>shift&255)<<8)|((p&255)*row>>shift&255);cu+=su;cv+=sv;cs+=ss;}
+    }}
+}
+export function swirl1(d,R,T){
+  const G=swirl1Grid(T);fillShaded(R,G.g,G.sh,d.tex['fil'].d,7);
+  const {S}=S3(d,'morph');S.pose(T);const cam=S.camera('Camera01',T);if(cam){cam.focal=cam.pfocal;drawScene(R,S,cam,d.mats('morph'),{frame:T,t:128.6+T/70,cull:false,unlit:true});}
+}
 // ---- iso-surface scene #2 (172-185.8 s): callbacks 0x23814 (init), 0x239bc (render), 0x23ac0 (sampler); textures metamap0 / metaenv0 / bump.png
 // 10 balls rise/fall along y by a per-frame speed and re-enter at +-1000 with a new random (x,z) (rand() = Watcom LCG, srand(time()) in the original -> the sequence below is just one valid one).
 const ISB_SPEED=[40,-20,-40,134,40,-35,50,57,-90,68];
@@ -409,7 +439,7 @@ export const SCENES=[
  {name:'photos',t0:114.9,t1:128.6,tex:['holemap0','holemap1'],render(d,R,lt,t){holeScene(d,R,Math.max(1,Math.ceil(lt*10-1e-6)));}},
  {name:'swirl',t0:128.6,t1:143.8,tex:['holemap0','holemap1','mulju00a','mulju00b','mulju00aidx','mulju00bidx','mefisidx','forcemaoidx','mefis','forcemap','forcemao','metamap0','fil','doom','envplane','blob','blobidx','mormap','morenv','morbump'],
   // four sub-scenes (the original's scene tick restarts at 128.6, 132.9, 136.9 and 140.0 s); textures chosen by colour (the original recolours them with palettes; sub-scene 2's hue is approximate)
-  render(d,R,lt,t){if(t<132.9){swirl1(d,R,t);return;}if(t>=132.9&&t<136.9){swirl2(d,R,t-132.9-0.1);return;}if(t>=136.9&&t<139.8){force(d,R,t-136.9-0.1);return;}const SUB=[[128.6,'mulju00a'],[132.9,'mulju00a'],[136.9,'forcemao'],[140.0,'holemap1']];let k=0;while(k<3&&t>=SUB[k+1][0])k++;
+  render(d,R,lt,t){if(t<132.9){swirl1(d,R,Math.max(0,Math.round(70*(t-128.6))-7));return;}if(t>=132.9&&t<136.9){swirl2(d,R,t-132.9-0.1);return;}if(t>=136.9&&t<139.8){force(d,R,t-136.9-0.1);return;}const SUB=[[128.6,'mulju00a'],[132.9,'mulju00a'],[136.9,'forcemao'],[140.0,'holemap1']];let k=0;while(k<3&&t>=SUB[k+1][0])k++;
     const T=Math.round((t-140.0)*70);morphBG(d,R,T);const {S}=S3(d,'morph2');S.pose(T);const cam=S.camera('Camera01',T);if(cam){cam.focal=cam.pfocal;drawScene(R,S,cam,d.mats('morph2'),{frame:T,t,cull:false,unlit:true});}}},
  {name:'balls',t0:143.8,t1:157.8,under:true,tex:['raita','ball','ballmid','mefisidx','forcemaoidx','mefis','forcemao'],
   render(d,R,lt,t){if(t>=147.55&&t<150.25){force(d,R,t-147.3-0.1);return;}   // 147.3-150.2 s: the callback 0x25d80 (the halftone swirl of 136.9-139.8) takes over, its tick restarting at 147.3 s
