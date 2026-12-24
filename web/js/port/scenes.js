@@ -1,0 +1,12 @@
+// scenes.js - scenes whose whole displayed frame (background + 2D layer) follows the original's code. start/end: song time (s) of the script records that install and replace the callback.
+import {lavaTunnel,holeScene,swirl2,force} from '../scenes.js';
+import {eventFrame} from './clock.js';
+export const EXACT=[
+  {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
+  {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,114.9+tick/70);}},          // 0x20bc4
+  {name:'swirl',start:132.74307,end:136.71366,render(d,R,tick){swirl2(d,R,(tick+1e-6)/70);}},             // 0x21f28
+  {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
+];
+// scene drawing the frame of tick T and the scene tick counter 0x10eb9c (reset by the installing record), or null
+export function exactSceneAt(events,T,K){
+  for(const S of EXACT){const from=eventFrame(S.start,K);if(T>from&&T<=eventFrame(S.end,K))return {render:S.render,local:T-from};}return null;}

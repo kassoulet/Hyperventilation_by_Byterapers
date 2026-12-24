@@ -144,19 +144,23 @@ function metaballs(d,R,t,lt){
 // shade = clamp(1..63, (.2(sin(.03t+.1x)+1)+.2(cos(.07t+.2y)+1)) * (20(5-D)+40)). All in 16.16 fixed point <<8 (int32 wrap); the filler interpolates them per 8x8 cell in integers.
 // Pixel = T1[row][texel1] + T2[row][texel2], T[r][i] = per-channel (palette*r)>>7 (the two layers are halved so that they can be added).
 const I32=(v)=>v|0;
-function swirlGrids(t){
-  const NX=41,NY=26,g1=new Int32Array(NX*NY*2),g2=new Int32Array(NX*NY*2),sh=new Int32Array(NX*NY),A=0.02*t,sn=Math.sin(A),cs=Math.cos(A);
-  for(let row=0;row<NY;row++)for(let col=0;col<NX;col++){const x=col-20+0.5,y=row-13+0.5,k=row*NX+col,ang=Math.atan2(x,y),D=1.5*Math.cos(2*ang+0.04*t)+Math.sin(3*ang+0.1*t)+2.5;
-    const Xp=(x*cs-y*sn)*D,Yp=(x*sn+y*cs)*D,r=Math.sqrt(x*x+y*y);
-    g1[k*2]=I32(Math.round(Xp*327680)*256);g1[k*2+1]=I32(Math.round(Yp*327680)*256);
-    g2[k*2]=I32(Math.round(Math.cos(0.03*t+3*ang)*2*r*196608)*256);g2[k*2+1]=I32(Math.round((Math.sin(0.3*r+0.07*t)*4*r+t*D*0.01)*196608)*256);
-    const sh1=65536*20*(5-D),t124=(Math.cos(0.07*t+0.2*y)+1)*0.2+(Math.sin(0.03*t+0.1*x)+1)*0.2;
-    sh[k]=I32(Math.round(Math.min(Math.max(t124*(sh1+65536*40),65536),63*65536))*256);}
+const SW_TURN=Math.fround(0.02);
+function swirlGrids(t){   // 0x21c24, operation by operation: c() = one x87 operation at 24 bits rounded toward zero; sin/cos/atan2 results are not rounded
+  const NX=41,NY=26,g1=new Int32Array(NX*NY*2),g2=new Int32Array(NX*NY*2),sh=new Int32Array(NX*NY),sin=Math.sin,cos=Math.cos,fix=v=>Math.trunc(v)*256|0;
+  const A=c(t*SW_TURN),sn=c(sin(A)),cs=c(cos(A)),t003=c(t*0.03),t004=c(t*0.04),t007=c(t*0.07),t01=c(t*0.1);
+  for(let row=0;row<NY;row++)for(let col=0;col<NX;col++){const x=col-20+0.5,y=row-13+0.5,k=row*NX+col,ang=Math.atan2(x,y),ang3=c(ang*3);
+    const D=c(c(cos(c(c(ang*2)+t004))*1.5)+c(sin(c(t01+ang3))+2.5));
+    g1[k*2]=fix(c(c(c(c(x*cs)-c(y*sn))*D)*327680));g1[k*2+1]=fix(c(c(c(c(y*cs)+c(x*sn))*D)*327680));
+    const r=c(Math.sqrt(x*x+y*y)),swing=c(c(sin(c(c(r*0.3)+t007))*c(r*4))+c(c(t*D)*0.01));
+    g2[k*2]=fix(c(c(c(cos(c(t003+ang3))*2)*r)*196608));g2[k*2+1]=fix(c(swing*196608));
+    const wave=c(c(c(cos(c(t007+c(y*0.2)))+1)*0.2)+c(c(c(sin(c(t003+c(x*0.1))))+1)*0.2)),near=c(c(c(5-D)*20)*65536);
+    const s=c(c(wave*near)+c(c(wave*40)*65536));
+    sh[k]=fix(Math.min(Math.max(s,65536),63*65536));}
   return {g1,g2,sh};
 }
 // render both layers of the grid into 8-bit surfaces exactly as 0x34db4 does, then blend through the row tables
 const palOf=(ti,tc)=>{const P=new Int32Array(256*3);for(let i=0;i<ti.d.length;i++){const k=ti.d[i]&255;P[k*3]=tc.d[i]&255;P[k*3+1]=(tc.d[i]>>8)&255;P[k*3+2]=(tc.d[i]>>16)&255;}return P;};
-function swirl2(d,R,t){
+export function swirl2(d,R,t){
   const T=Math.floor(t*70),G=swirlGrids(T),{g1,g2,sh}=G,NX=41,tx1=d.tex['mulju00aidx'],tx2=d.tex['mulju00bidx'],p1=d.tex['mulju00a'],p2=d.tex['mulju00b'];
   if(!tx1||!tx2)return;
   const P1=d.swp1||(d.swp1=palOf(tx1,p1)),P2=d.swp2||(d.swp2=palOf(tx2,p2));
@@ -222,7 +226,7 @@ function fillRGB(g,tex,out){
     }}
 }
 let _hl1=null,_hl2=null;
-function holeScene(d,R,t){
+export function holeScene(d,R,t){
   const t1=d.tex['holemap0'],t2=d.tex['holemap1'];if(!t1||!t2)return;
   const n=Math.max(1,Math.min(137,Math.ceil((t-114.9)*10-1e-6)));   // one call of the callback per 7-tick frame, the first at 115.0 s
   const {g0,g1,sh}=holeFrame(n);
@@ -240,7 +244,7 @@ function holeScene(d,R,t){
     }}
 }
 let _fmask=null;
-function force(d,R,t){
+export function force(d,R,t){
   const T=Math.floor(t*70+1e-6),tx1=d.tex['mefisidx'],tx2=d.tex['forcemaoidx'];
   if(!tx1||!tx2)return;
   const P1=d.fp1||(d.fp1=palOf(tx1,d.tex['mefis'])),P2=d.fp2||(d.fp2=palOf(tx2,d.tex['forcemao']));
@@ -303,7 +307,7 @@ function lavaGrid(T){
     const k=j*NX+i;g[k*2]=Math.trunc(c(c(i*524288)+U))*256|0;g[k*2+1]=Math.trunc(c(c(j*524288)+V))*256|0;sh[k]=Math.trunc(s)*256|0;}
   return {g,sh};
 }
-function lavaTunnel(d,R,T){
+export function lavaTunnel(d,R,T){
   const tx=d.tex['forcemapidx'],tc=d.tex['forcemap'];if(!tx||!tc)return;
   const P=d.lvp||(d.lvp=palOf(tx,tc)),{g,sh}=lavaGrid(T),NX=41,idx=tx.d,fb=R.fb;
   for(let j=0;j<25;j++)for(let i=0;i<40;i++){

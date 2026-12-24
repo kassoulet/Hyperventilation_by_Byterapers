@@ -3,6 +3,9 @@ import {parse3DS} from './s3ds.js';
 import {W,H,VY,VH,Tex,Raster,Scene3D,loadTex,drawScene,Camera,norm,rad} from './engine.js';
 import {SCENES,autoMats,setPSeeds} from './scenes.js';
 import {initHole} from './holefx.js';
+import {exactSceneAt} from './port/scenes.js';
+import {EVENT_GRID} from './port/clock.js';
+import {drawLayer,spriteTable} from './port/layer2d.js';
 const XL=0;const FBDEPTH=3;
 const FLIPS=new Map([['lava tunnel',7],['room',7],['portrait',7],['hallu',0],['hallu2',0],['piikit',0],['piikit2',0],['space',0],['blob',7],['photos',0],['balls',7],['tv',7]]);   // scene -> lag (ticks) its clock formula assumes   // scenes whose reference frames show the 21-tick flip lag (checked on 32.5/37.5/42.5 s in the emulator; the other scenes' clocks were fitted with the constant 7-tick lag)
 const KICK=[10.137,7.802,5.77,4.044,2.624,1.509,0.703,0.199,0.005];   // degrees, see Demo.kickK
@@ -17,6 +20,7 @@ export class Demo{
     this.script=await (await fetch(base+'script.json')).json();
     // the original's sprite table starts one 36-byte record before 0x105dfc (script_dump.py's start): record 0 is lasit.png (photo, alpha 0.45, measured against the original), the dumped table is T[1..]
     this.script.sprites.unshift({id:-1,kind:65537,alpha:0.45,flags:0,v3:1,v4:0,img:'lasit.png',x:0,y:0});
+    this.script.table=spriteTable(this.script.sprites);
     this.xm=await (await fetch(base+'xm_times.json')).json();
     this.isoballs=await (await fetch(base+'isoballs.json')).json();
     this.mc=await (await fetch(base+'mc.json')).json();   // marching-cubes triangle table of the original (0x109120)
@@ -78,8 +82,17 @@ export class Demo{
   // The reference frames are grabbed from the original's screen buffer, which the flip routine only refreshes on every 3rd main-loop iteration (ticks multiple of 21,
   // measured in the emulator at 37.5/42.5 s: the buffers at the boundaries 2954..2975 are identical, the content is the render made at tick 2961 = 21*floor(2975/21)).
   // All scene clocks of the port already assume the shown frame was rendered 7 ticks before the boundary, hence the correction. Only in test mode (?test=1, the golden grabs) and only for the scenes in FLIPS.
+  // Scenes ported exactly (js/port/): the frame of tick T=floor(70t); every 7th tick is a frame of the reference run
+  renderExact(t){
+    const K=EVENT_GRID,T=Math.floor(t*70+1e-4),S=exactSceneAt(this.script.events,T,K);if(!S)return false;
+    this.t=t;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;S.render(this,R,S.local);
+    drawLayer(R.fb,this.script,this.tex,T,K,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});
+    this.applyBlur(Math.floor(T/7)/10,0);
+    this.u32.set(R.fb);this.ctx.putImageData(this.img,0,0);return true;
+  }
   renderAt(t,depth=0,raw=false){
     // the tv faces of the original show the previous rendered frame (7 ticks earlier, 320x200 viewport of the other buffer; see 0x42f04): render it first (depth-limited, it is mostly dark by then)
+    if(!depth&&this.renderExact(t))return;
     this.fbTex=null;const Sv=this.currentScene(t);
     if(Sv&&Sv.name==='tv'&&depth<FBDEPTH){const T=Math.round(t*70);this.renderAt(window.demoTest?t+(21*Math.floor(T/21)-T+7)/70-0.1:t-0.1,depth+1,true);{const L=new Uint32Array(W*VH);L.set(this.R.fb.subarray(VY*W+64,(VY+VH)*W));this.fbTex=new Tex(W,VH,L);}}   // the mapper reads the other buffer 64 pixels further (texture base = buffer + 0x100 bytes, checked texel by texel in the emulator)
     const t0=t;
@@ -127,7 +140,7 @@ export class Demo{
       for(const [r,g,b,sw,pos] of GHOSTS)blit(lens,159.5-pos*dx,VY+99.5-pos*dy,sw,[Math.trunc(cr/255*q*r),Math.trunc(cg/255*q*g),Math.trunc(cb/255*q*b)],true);}
   }
   // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the radius is random per call
-  applyBlur(t){t=this.blurT!==undefined?this.blurT:t-BLO;
+  applyBlur(t,lag=BLO){t=this.blurT!==undefined?this.blurT:t-lag;
     const B=this.blur;if(!B)return;let lo=0,hi=B.length;while(lo<hi){const m=(lo+hi)>>1;if(B[m][0]<t-1e-4)lo=m+1;else hi=m;}
     const rec=B[lo];if(!rec||rec[0]-t>=0.1||rec[1]<=0)return;const r=rec[1],fb=this.R.fb,tmp=new Uint32Array(W);
     for(let y=0;y<VH;y++){const o=(VY+y)*W;
