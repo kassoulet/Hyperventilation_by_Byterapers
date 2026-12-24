@@ -10,6 +10,8 @@ const now=()=>performance.now()/1000;
 const cur=()=>playing?Math.min(dur,tBase+(now()-wall0)):tBase;
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function draw(t){if(t===lastDraw)return;lastDraw=t;d.renderAt(t);ctx.drawImage(d.cv,0,0);}
+// reading outputLatency can freeze the page for good in Firefox, so it is not read there; the picture is then early by that (unmeasured) delay
+const FIREFOX=/firefox/i.test(navigator.userAgent),latency=()=>(!FIREFOX&&ac.outputLatency||0)+(ac.baseLatency||0);
 async function initAudio(){
   const {ChiptuneJsPlayer}=await import('../vendor/chiptune3.js');
   ac=new AudioContext();cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
@@ -18,7 +20,7 @@ async function initAudio(){
   buf=await (await fetch('assets/music/hypermmx.xm')).arrayBuffer();
   // keep visuals locked to the module clock: worklet pos = rendered position, so subtract the output latency to get the heard one;
   // ignore the messages still in flight right after a seek (stale pos)
-  cp.onProgress(m=>{if(!playing||now()-seekAt<0.15)return;const p=m.pos-((ac.outputLatency||0)+(ac.baseLatency||0));if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
+  cp.onProgress(m=>{if(!playing||now()-seekAt<0.15)return;const p=m.pos-latency();if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
   cp.onEnded(()=>{playing=false;ended=true;tBase=dur;sync();});
   cp.play(buf);audioReady=true;
 }
