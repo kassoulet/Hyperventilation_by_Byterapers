@@ -145,15 +145,15 @@ function metaballs(d,R,t,lt){
 // Pixel = T1[row][texel1] + T2[row][texel2], T[r][i] = per-channel (palette*r)>>7 (the two layers are halved so that they can be added).
 const I32=(v)=>v|0;
 const SW_TURN=Math.fround(0.02);
-function swirlGrids(t){   // 0x21c24, operation by operation: c() = one x87 operation at 24 bits rounded toward zero; sin/cos/atan2 results are not rounded
+export function swirlGrids(t){   // 0x21c24, operation by operation (r = the square-root table 0x141140, rounded to nearest): c() = one x87 operation at 24 bits rounded toward zero; sin/cos/atan2 results are not rounded
   const NX=41,NY=26,g1=new Int32Array(NX*NY*2),g2=new Int32Array(NX*NY*2),sh=new Int32Array(NX*NY),sin=Math.sin,cos=Math.cos,fix=v=>Math.trunc(v)*256|0;
-  const A=c(t*SW_TURN),sn=c(sin(A)),cs=c(cos(A)),t003=c(t*0.03),t004=c(t*0.04),t007=c(t*0.07),t01=c(t*0.1);
+  const A=c(t*SW_TURN),sn=c(sin(A)),cs=c(cos(A)),t003=m(t,0.03),t004=m(t,0.04),t007=m(t,0.07),t01=m(t,0.1);
   for(let row=0;row<NY;row++)for(let col=0;col<NX;col++){const x=col-20+0.5,y=row-13+0.5,k=row*NX+col,ang=Math.atan2(x,y),ang3=c(ang*3);
     const D=c(c(cos(c(c(ang*2)+t004))*1.5)+c(sin(c(t01+ang3))+2.5));
     g1[k*2]=fix(c(c(c(c(x*cs)-c(y*sn))*D)*327680));g1[k*2+1]=fix(c(c(c(c(y*cs)+c(x*sn))*D)*327680));
-    const r=c(Math.sqrt(x*x+y*y)),swing=c(c(sin(c(c(r*0.3)+t007))*c(r*4))+c(c(t*D)*0.01));
+    const r=Math.fround(Math.sqrt(x*x+y*y)),swing=c(c(sin(c(m(r,0.3)+t007))*c(r*4))+m(c(t*D),0.01));
     g2[k*2]=fix(c(c(c(cos(c(t003+ang3))*2)*r)*196608));g2[k*2+1]=fix(c(swing*196608));
-    const wave=c(c(c(cos(c(t007+c(y*0.2)))+1)*0.2)+c(c(c(sin(c(t003+c(x*0.1))))+1)*0.2)),near=c(c(c(5-D)*20)*65536);
+    const wave=c(m(c(cos(c(t007+m(y,0.2)))+1),0.2)+m(c(c(sin(c(t003+m(x,0.1))))+1),0.2)),near=c(c(c(5-D)*20)*65536);
     const s=c(c(wave*near)+c(c(wave*40)*65536));
     sh[k]=fix(Math.min(Math.max(s,65536),63*65536));}
   return {g1,g2,sh};
@@ -187,16 +187,21 @@ export function swirl2(d,R,t){
 // mixed per 8x8 block through a circular mask (table at [0x137df0], 32 growing discs + their inverses); the block's disc index is 63*L/(a^2+b^2+L) with (a,b) the pixel's offset from a moving centre.
 // The demo runs the x87 in single precision with chop rounding (every + - * / sqrt result is truncated to 24 bits; sin/cos are not) - c() reproduces it (about 92% of the vertices bit-exact, the rest differ by < 1e-4 texel).
 const _f32=new Float32Array(1),_i32=new Int32Array(_f32.buffer);
+// product rounded toward zero to 24 bits when a constant is a 53-bit double: a*b is not exact in a JS double, and when it rounds up onto a float the chopped result is one step lower
+function m(a,b){
+  const p=a*b;if(Math.fround(p)!==p||p===0)return c(p);
+  let q=134217729*a;const ah=q-(q-a),al=a-ah;q=134217729*b;const bh=q-(q-b),bl=b-bh,e=((ah*bh-p)+ah*bl+al*bh)+al*bl;   // exact product = p+e
+  if(e===0||(e>0)===(p>0))return p;_f32[0]=p;_i32[0]--;return _f32[0];}
 function c(v){_f32[0]=v;const f=_f32[0];if(Math.abs(f)>Math.abs(v)){_i32[0]--;return _f32[0];}return f;}
 function forceGrids(t){
-  const NX=41,NY=26,g1=new Int32Array(NX*NY*2),g2=new Int32Array(NX*NY*2),T=k=>c(t*k),sin=Math.sin,cos=Math.cos;
+  const NX=41,NY=26,g1=new Int32Array(NX*NY*2),g2=new Int32Array(NX*NY*2),T=k=>m(t,k),sin=Math.sin,cos=Math.cos;
   for(let row=0;row<NY;row++)for(let col=0;col<NX;col++){
     const x=col-20,y=row-13,k=(row*NX+col)*2,r=c(Math.sqrt(x*x+y*y)),P=c(r*r);
-    const S1=c(c(sin(c(P*0.00034))*2)+10),Cc=c(cos(c(P*0.0013))+5),A1=c(x*S1),B1=c(Cc*y);
-    const sn=c(sin(c(c(r*0.3)+T(0.116)))*0.5),th=c(c(sin(c(c(r*0.7)+T(0.022)))*0.6)+sn),ct=cos(th),st=sin(th);
+    const S1=c(c(sin(m(P,0.00034))*2)+10),Cc=c(cos(m(P,0.0013))+5),A1=c(x*S1),B1=c(Cc*y);
+    const sn=c(sin(c(m(r,0.3)+T(0.116)))*0.5),th=c(c(sin(c(m(r,0.7)+T(0.022)))*0.6)+sn),ct=cos(th),st=sin(th);
     g1[k]=c(c(c(ct*A1)-c(st*B1))-c(cos(T(0.006))*256))*65536*256|0;g1[k+1]=c(c(c(ct*A1)-c(ct*B1))-c(sin(T(0.007))*256))*65536*256|0;
-    const Sx=c(sin(c(c(r*x)*0.001))+6),Cy=c(c(cos(c(c(r*y)*0.002))*2)+14),A2=c(x*Sx),B2=c(Cy*y);
-    const ph=c(c(sin(c(c(r*0.3)+T(0.003)))*0.3)+c(c(sin(c(c(r*0.3)+T(0.004)))*0.64)+T(0.07))),c2=cos(-ph),s2=sin(-ph);
+    const Sx=c(sin(m(c(r*x),0.001))+6),Cy=c(c(cos(m(c(r*y),0.002))*2)+14),A2=c(x*Sx),B2=c(Cy*y);
+    const ph=c(c(sin(c(m(r,0.3)+T(0.003)))*0.3)+c(c(sin(c(m(r,0.3)+T(0.004)))*0.64)+T(0.07))),c2=cos(-ph),s2=sin(-ph);
     g2[k]=c(c(c(c2*A2)-c(s2*B2))+c(sin(T(0.003))*256))*65536*256|0;g2[k+1]=c(c(c(s2*A2)+c(c2*B2))+c(sin(T(0.005))*256))*65536*256|0;}
   return {g1,g2};
 }
