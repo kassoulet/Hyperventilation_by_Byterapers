@@ -9,7 +9,7 @@ correct display aspect is 4:3 (the port shows the 320x240 canvas at 4:3, never l
 
 ![error per frame](figures/error_per_frame.png)
 
-*Figure: mean absolute error (0-255) of the port against 37 frames of the emulated original (every 5 s), per scene; the dashed line is the mean.*
+*Figure (made before 2026-12-24, not redrawn): mean absolute error (0-255) of the port against 37 page-0 frames of the emulated original. Current figures, against all 1858 displayed frames: mean 4.59, 408 frames exact; table in the README.*
 
 ![contact sheet 1](figures/compare_scenes_1.png)
 ![contact sheet 2](figures/compare_scenes_2.png)
@@ -91,7 +91,7 @@ Everything below was read from the code and checked against the emulator:
 * **Particles** (`isoParticles`): 49 per frame, v = U(-250,250)^3, colour (100,40,25)+-12.8, size 30..35 (x1.02^dt per frame), life 250 ticks, gravity (0,-1,0), additive 16x16 `particle.png` blit with
   LUT row `tint>>2` of the second shade table (`min(255, texel*row/32)`), z-tested at the centre pixel against the scene depth.
 * **Start flash**: script command 7 fades from red over 40 ticks counted from the scene's first frame (172.0), applied over the whole frame.
-* The reference frames are displayed with a 0-2 frame lag (the image only changes every third 7-tick frame during this scene), which explains small position offsets.
+* The old reference frames are 0-2 frames old, because they read one of the engine's three pages (asm write-up, section 57).
 
 ### 0room3.3ds  (73720 bytes)
 - meshes: 62, vertices 1159, triangles 922; lights: 24; cameras: Camera01, Camera02, Camera03
@@ -319,8 +319,8 @@ Two more 3DS files are not loaded: `3DS.BAK` (offset 94904, 20713 bytes) and `PA
 
 ## 6. Port vs original
 `shots/contact_original.png` (frames of the original running under emulation, every 5 s) and `shots/contact_port.png` (the port) and the side-by-side `shots/compare_all.png`
-(left = port, right = original). Honest numbers: mean absolute error **50.9 / 255** over those 37 frames: the structure (scene order, timing, sprites, camera paths, objects) matches; the lighting, particle looks
-and several scene-specific effects (tunnel, metaballs, flesh tube) are only approximations.
+(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 4.59 / 255 over all 1858 displayed frames, 408 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; the lighting, particle looks
+and several scene-specific effects (metaballs, flesh tube) are only approximations.
 
 
 ### Halftone scene (136.9-139.8 s) - fully reversed

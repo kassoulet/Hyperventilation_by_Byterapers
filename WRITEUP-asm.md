@@ -378,13 +378,14 @@ Every frame of the photos scene calls the callback at `0x20bc4` before the photo
 
 Not reversed yet: the quartic solver and its constants (`0x101560..0x1015f8`, `0x102b68..0x102bb0`), the table contents of `[0x21b314]`, and the order of the photo sprites over this underlay.
 
-## 28. Porting the ray-traced effect by transpiling the original (tools/x2js.py, web/js/holefx.js)
+## 28. The ray-traced effect, ported by hand (web/js/port/photos.js)
 
-The grid builder is too long and numerically delicate (a quartic solved through a cubic and quadratics, `pow`, `fpatan`) to transcribe by hand, so `tools/x2js.py` turns the disassembly of self-contained functions into JavaScript instruction by instruction: integer registers and flags, the x87 stack (with `fcom`/`fnstsw`/`sahf` flag plumbing), memory through a sparse image. `holefx.js` contains `0x202a4` (grid builder), `0x355c4`/`0x357f8`/`0x35548` (cubic, quartic, quadratic solvers) and `0x20bc4` (per-frame callback up to the filler calls) with `0x322dc`/`0x30244` (object matrix). Only the C library is replaced natively: `fpatan` (`0x34d81`), `pow` (`0x39eca`).
+An earlier version ran the original's grid builder transpiled instruction by instruction. It is now written as readable code from the listing:
 
-- State: one callback call per 7-tick frame (tick = 7n, the first at 115.0 s); the rotation angle `[0x1218d8]`, the float `[0x1218dc]` and the offsets `[0x105d7c]`, `[0x105d80]` integrate over the frames, so frame n is computed by stepping the recurrence from the memory image of the first call (cheap: the grid builder only runs for the frame shown). `fistp` truncates (the demo's control word): rounding to nearest makes the angle drift by 34 steps after 75 frames.
-- Accuracy: the original runs this code with extended precision (control word `|0x300`), the JavaScript with doubles: the grids agree to ~1e-6 of a texel in the median (worst 0.15 texel near ray-grazing vertices), the shade to 1e-6.
-- Rendering: layer 1/2 = textures `holemap0`/`holemap1` through the cell filler `0x34db4` (same integer pipeline as the other warped scenes), composited by `0x351ef`: per channel `(c1*s>>7) + (c2*s>>7)` where `s` is the top byte of a 32-bit shade interpolated bilinearly inside each 8x8 cell (left/right edge values stepped per row first, then per pixel; the LUTs at `[0x21b314+4k]` are exactly `pal*s>>7`). This is the underlay of the photos scene (114.9-128.6 s): 122.5 s 27 -> 11, 117.5 s 7 -> 5. Mean 13.9 -> 13.35/255.
+- **Surface.** The rays hit the inside of `1e-5*y^4 - x^2 - z^2 + 64 = 0`, a hole that widens up and down. Along a ray this is a quartic in the distance; `0x357f8` solves it with Ferrari's method through one root of the resolvent cubic (`0x355c4`, Cardano or three cosines), `0x35548` solves quadratics. The background layer is a plain direction map at distance 500.
+- **Camera** (`0x20bc4`, `0x322dc`, `0x30244`): each call moves the height, the radius, a 10-bit angle and a roll by a step that grows with the scene tick, then looks at a point 200 below. This part runs at 24-bit precision rounded toward zero, the ray loop at 64-bit precision (control word `|0x300`) with truncated float32 stores.
+- **Accuracy.** The camera equals the original's on all 137 calls; 164 of 730,210 grid values differ slightly; all 137 displayed frames of the scene have 0 differing pixels.
+- **Rendering.** Both layers go through the cell filler `0x34db4` and are added by `0x351ef`: per channel `(c1*s>>7) + (c2*s>>7)`, `s` = shade interpolated inside each 8x8 cell.
 
 ## 29. Blob scene clock (callback 0x24bac, 58.2-72.55 s)
 
@@ -403,6 +404,8 @@ Every call of the emitter `0x1e8e8` draws its seven particles from the C library
 The spark emitter `0x23d48` (49 particles per frame, 7 `rand()` each) is seeded like the hallu emitters: `assets/pseeds_flesh.json` holds the LCG state before the first `rand()` of each of the 139 calls (call `m` has tick `7m`, at `172.0 + 0.1 m` s). The spark ages/positions use the call index two frames behind the ball field's (`n - 2`; empirical: 177.5 s 19 -> 14 against `n - 1`), which suggests this scene's page flipping lags two calls; the ball field keeps its own logged clock. Mean 12.83 -> 12.7/255.
 
 ## 33. The reference frames lag the callbacks by a varying number of calls
+
+*Explained since: the engine flips between three pages with VBE 4F07h (`0x424fc`) and the old references read page 0 only, so they are 0, 1 or 2 frames old. See section 57.*
 
 Fitting the swirl-1 clock against reference frames captured directly at 130.5, 131.5 and 132.5 s gives offsets of 0, -7 and -14 ticks from `70*(t - 128.6)`: the effect's tick (`[0x10eb9c]` read at call time by `0x2522c`) is exact, but the frame the harness shows at a boundary is the output of a call 1, 2, 3... calls earlier, drifting by one call per second here, 2 calls behind in the flesh scene, 1 call behind in the force scene. That points at the page flipping of the engine (`vtable+0x2c`) against the fixed frame-buffer address the harness reads, not at the effects' maths. The port keeps the single `tick - 7` convention (one call behind) for the effect clocks and the exact per-call seeds; per-frame offsets fitted to individual reference frames (the 132.5 s swirl, the flesh sparks' `n - 2`) are therefore partly a measurement artefact, which caps what the error metric can reward at those frames.
 
@@ -542,3 +545,12 @@ The float model of section 11 (with an empirical gamma 1.45 to mimic the darknes
 (`c()` in `scenes.js`); per vertex `u = i*524288 + sum(dx*s/(r2+500))`, shade starts at 4194303.0 and is multiplied by `(r2+500+5000)/15000` when below 1; both are stored `fistp`-truncated and `<<8`. The 8-bit cell filler 0x34db4 samples the 256x256 index texture
 (`forcemap`, palette indices kept in `forcemapidx.png`), then 0x34fb2 maps `LUT[row][texel]`, a table of `palette*row>>6` (row = shade interpolated bilinearly inside each 8x8 cell in int32). The "darker and more saturated" look was simply `row/64` applied to the palette entries instead of to a gamma-curved RGB.
 The oracle (`re/tun_oracle.py`) and the port agree on every byte; the shown frame is the render of tick 14+21n (flip ring, see the scene-tick section above). The red flash at 30.0 s is the fader 0x22a7f run backwards (alpha 255 -> 0).
+
+## 57. Four details of the 2D layer that only an exact comparison shows
+
+- **Three pages.** `0x296fc` draws into one of three 320x240 pages and shows it with VBE 4F07h. A harness that reads a fixed address sees a new picture on every third frame only; most of the "lags" fitted in earlier sections come from that.
+- **A flicker that switches the text off.** The lyric sprites get a random opacity of 0.9 to 1.1 times their own. The blitters `0x53ecc`/`0x53ff8` use `trunc(opacity*64)` as the row of a brightness table (`0x149a18`) with 64 rows. Above 1.0 the row number leaves the table and lands in the next one in memory, a 32-row table that starts dark: the text disappears for that frame. The visible blinking of the lyrics is this overflow.
+- **Reciprocal rounded down.** The beat blur (`0x43d00`, `0x49bcd`) multiplies a sum by `1/n` with the x87 set to 24 bits and rounding toward zero, so a flat area gets one level darker at each blur.
+- **A flash with no script command.** Three scene changes set a value to 255 in the flip object; each flip multiplies it by `0.96^ticks` (0.8 at 72.5 s) and adds it to every channel with saturation while it is above 2.
+
+A trap when porting such code to JavaScript: `a*b` with a 53-bit constant is rounded to nearest before it can be truncated to 24 bits. When the rounded product lands exactly on a float32, the truncated result is one step too high. The port tests the sign of the exact remainder (`m()` in `web/js/scenes.js`); in one swirl frame this affected the vertices at 21 of the distances from the centre.

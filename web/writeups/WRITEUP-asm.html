@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>HYPERVENTILATION - asm snippets</title>
   <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
     div.columns{display: flex; gap: min(4vw, 1.5em);}
@@ -161,11 +164,9 @@ href="#27-the-photos-scene-1149-1286-s-hides-a-ray-traced-two-layer-effect-0x20b
 id="toc-27-the-photos-scene-1149-1286-s-hides-a-ray-traced-two-layer-effect-0x20bc4---not-ported-yet">27.
 The photos scene (114.9-128.6 s) hides a ray-traced two-layer effect
 (0x20bc4) - not ported yet</a></li>
-<li><a
-href="#28-porting-the-ray-traced-effect-by-transpiling-the-original-toolsx2jspy-webjsholefxjs"
-id="toc-28-porting-the-ray-traced-effect-by-transpiling-the-original-toolsx2jspy-webjsholefxjs">28.
-Porting the ray-traced effect by transpiling the original
-(tools/x2js.py, web/js/holefx.js)</a></li>
+<li><a href="#28-the-ray-traced-effect-ported-by-hand-webjsportphotosjs"
+id="toc-28-the-ray-traced-effect-ported-by-hand-webjsportphotosjs">28.
+The ray-traced effect, ported by hand (web/js/port/photos.js)</a></li>
 <li><a href="#29-blob-scene-clock-callback-0x24bac-582-7255-s"
 id="toc-29-blob-scene-clock-callback-0x24bac-582-7255-s">29. Blob scene
 clock (callback 0x24bac, 58.2-72.55 s)</a></li>
@@ -270,6 +271,11 @@ mapper (0x5f5b6): what is exact, what is not</a></li>
 <li><a href="#49-lava-tunnel-bit-exact-0x23528--0x23350"
 id="toc-49-lava-tunnel-bit-exact-0x23528--0x23350">49. Lava tunnel,
 bit-exact (0x23528 / 0x23350)</a></li>
+<li><a
+href="#57-four-details-of-the-2d-layer-that-only-an-exact-comparison-shows"
+id="toc-57-four-details-of-the-2d-layer-that-only-an-exact-comparison-shows">57.
+Four details of the 2D layer that only an exact comparison
+shows</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -1035,49 +1041,32 @@ cell.</li>
 (<code>0x101560..0x1015f8</code>, <code>0x102b68..0x102bb0</code>), the
 table contents of <code>[0x21b314]</code>, and the order of the photo
 sprites over this underlay.</p>
-<h2
-id="28-porting-the-ray-traced-effect-by-transpiling-the-original-toolsx2jspy-webjsholefxjs">28.
-Porting the ray-traced effect by transpiling the original
-(tools/x2js.py, web/js/holefx.js)</h2>
-<p>The grid builder is too long and numerically delicate (a quartic
-solved through a cubic and quadratics, <code>pow</code>,
-<code>fpatan</code>) to transcribe by hand, so
-<code>tools/x2js.py</code> turns the disassembly of self-contained
-functions into JavaScript instruction by instruction: integer registers
-and flags, the x87 stack (with
-<code>fcom</code>/<code>fnstsw</code>/<code>sahf</code> flag plumbing),
-memory through a sparse image. <code>holefx.js</code> contains
-<code>0x202a4</code> (grid builder),
-<code>0x355c4</code>/<code>0x357f8</code>/<code>0x35548</code> (cubic,
-quartic, quadratic solvers) and <code>0x20bc4</code> (per-frame callback
-up to the filler calls) with <code>0x322dc</code>/<code>0x30244</code>
-(object matrix). Only the C library is replaced natively:
-<code>fpatan</code> (<code>0x34d81</code>), <code>pow</code>
-(<code>0x39eca</code>).</p>
+<h2 id="28-the-ray-traced-effect-ported-by-hand-webjsportphotosjs">28.
+The ray-traced effect, ported by hand (web/js/port/photos.js)</h2>
+<p>An earlier version ran the original's grid builder transpiled
+instruction by instruction. It is now written as readable code from the
+listing:</p>
 <ul>
-<li>State: one callback call per 7-tick frame (tick = 7n, the first at
-115.0 s); the rotation angle <code>[0x1218d8]</code>, the float
-<code>[0x1218dc]</code> and the offsets <code>[0x105d7c]</code>,
-<code>[0x105d80]</code> integrate over the frames, so frame n is
-computed by stepping the recurrence from the memory image of the first
-call (cheap: the grid builder only runs for the frame shown).
-<code>fistp</code> truncates (the demo's control word): rounding to
-nearest makes the angle drift by 34 steps after 75 frames.</li>
-<li>Accuracy: the original runs this code with extended precision
-(control word <code>|0x300</code>), the JavaScript with doubles: the
-grids agree to ~1e-6 of a texel in the median (worst 0.15 texel near
-ray-grazing vertices), the shade to 1e-6.</li>
-<li>Rendering: layer 1/2 = textures
-<code>holemap0</code>/<code>holemap1</code> through the cell filler
-<code>0x34db4</code> (same integer pipeline as the other warped scenes),
-composited by <code>0x351ef</code>: per channel
-<code>(c1*s&gt;&gt;7) + (c2*s&gt;&gt;7)</code> where <code>s</code> is
-the top byte of a 32-bit shade interpolated bilinearly inside each 8x8
-cell (left/right edge values stepped per row first, then per pixel; the
-LUTs at <code>[0x21b314+4k]</code> are exactly
-<code>pal*s&gt;&gt;7</code>). This is the underlay of the photos scene
-(114.9-128.6 s): 122.5 s 27 -&gt; 11, 117.5 s 7 -&gt; 5. Mean 13.9 -&gt;
-13.35/255.</li>
+<li><strong>Surface.</strong> The rays hit the inside of
+<code>1e-5*y^4 - x^2 - z^2 + 64 = 0</code>, a hole that widens up and
+down. Along a ray this is a quartic in the distance;
+<code>0x357f8</code> solves it with Ferrari's method through one root of
+the resolvent cubic (<code>0x355c4</code>, Cardano or three cosines),
+<code>0x35548</code> solves quadratics. The background layer is a plain
+direction map at distance 500.</li>
+<li><strong>Camera</strong> (<code>0x20bc4</code>, <code>0x322dc</code>,
+<code>0x30244</code>): each call moves the height, the radius, a 10-bit
+angle and a roll by a step that grows with the scene tick, then looks at
+a point 200 below. This part runs at 24-bit precision rounded toward
+zero, the ray loop at 64-bit precision (control word
+<code>|0x300</code>) with truncated float32 stores.</li>
+<li><strong>Accuracy.</strong> The camera equals the original's on all
+137 calls; 164 of 730,210 grid values differ slightly; all 137 displayed
+frames of the scene have 0 differing pixels.</li>
+<li><strong>Rendering.</strong> Both layers go through the cell filler
+<code>0x34db4</code> and are added by <code>0x351ef</code>: per channel
+<code>(c1*s&gt;&gt;7) + (c2*s&gt;&gt;7)</code>, <code>s</code> = shade
+interpolated inside each 8x8 cell.</li>
 </ul>
 <h2 id="29-blob-scene-clock-callback-0x24bac-582-7255-s">29. Blob scene
 clock (callback 0x24bac, 58.2-72.55 s)</h2>
@@ -1139,6 +1128,9 @@ calls; the ball field keeps its own logged clock. Mean 12.83 -&gt;
 <h2
 id="33-the-reference-frames-lag-the-callbacks-by-a-varying-number-of-calls">33.
 The reference frames lag the callbacks by a varying number of calls</h2>
+<p><em>Explained since: the engine flips between three pages with VBE
+4F07h (<code>0x424fc</code>) and the old references read page 0 only, so
+they are 0, 1 or 2 frames old. See section 57.</em></p>
 <p>Fitting the swirl-1 clock against reference frames captured directly
 at 130.5, 131.5 and 132.5 s gives offsets of 0, -7 and -14 ticks from
 <code>70*(t - 128.6)</code>: the effect's tick (<code>[0x10eb9c]</code>
@@ -1696,5 +1688,37 @@ a gamma-curved RGB. The oracle (<code>re/tun_oracle.py</code>) and the
 port agree on every byte; the shown frame is the render of tick 14+21n
 (flip ring, see the scene-tick section above). The red flash at 30.0 s
 is the fader 0x22a7f run backwards (alpha 255 -&gt; 0).</p>
+<h2
+id="57-four-details-of-the-2d-layer-that-only-an-exact-comparison-shows">57.
+Four details of the 2D layer that only an exact comparison shows</h2>
+<ul>
+<li><strong>Three pages.</strong> <code>0x296fc</code> draws into one of
+three 320x240 pages and shows it with VBE 4F07h. A harness that reads a
+fixed address sees a new picture on every third frame only; most of the
+"lags" fitted in earlier sections come from that.</li>
+<li><strong>A flicker that switches the text off.</strong> The lyric
+sprites get a random opacity of 0.9 to 1.1 times their own. The blitters
+<code>0x53ecc</code>/<code>0x53ff8</code> use
+<code>trunc(opacity*64)</code> as the row of a brightness table
+(<code>0x149a18</code>) with 64 rows. Above 1.0 the row number leaves
+the table and lands in the next one in memory, a 32-row table that
+starts dark: the text disappears for that frame. The visible blinking of
+the lyrics is this overflow.</li>
+<li><strong>Reciprocal rounded down.</strong> The beat blur
+(<code>0x43d00</code>, <code>0x49bcd</code>) multiplies a sum by
+<code>1/n</code> with the x87 set to 24 bits and rounding toward zero,
+so a flat area gets one level darker at each blur.</li>
+<li><strong>A flash with no script command.</strong> Three scene changes
+set a value to 255 in the flip object; each flip multiplies it by
+<code>0.96^ticks</code> (0.8 at 72.5 s) and adds it to every channel
+with saturation while it is above 2.</li>
+</ul>
+<p>A trap when porting such code to JavaScript: <code>a*b</code> with a
+53-bit constant is rounded to nearest before it can be truncated to 24
+bits. When the rounded product lands exactly on a float32, the truncated
+result is one step too high. The port tests the sign of the exact
+remainder (<code>m()</code> in <code>web/js/scenes.js</code>); in one
+swirl frame this affected the vertices at 21 of the distances from the
+centre.</p>
 </body>
 </html>

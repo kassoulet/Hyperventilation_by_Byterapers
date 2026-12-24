@@ -7,6 +7,9 @@
   <title>HYPERVENTILATION (Byterapers, Remedy '98) - effects, engine,
 objects</title>
   <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
     div.columns{display: flex; gap: min(4vw, 1.5em);}
@@ -148,9 +151,10 @@ correct display aspect is 4:3 (the port shows the 320x240 canvas at 4:3,
 never letterboxed square-pixel 16:10).</p>
 <h2 id="0-at-a-glance">0. At a glance</h2>
 <p><img src="figures/error_per_frame.png" alt="error per frame" /></p>
-<p><em>Figure: mean absolute error (0-255) of the port against 37 frames
-of the emulated original (every 5 s), per scene; the dashed line is the
-mean.</em></p>
+<p><em>Figure (made before 2026-12-24, not redrawn): mean absolute error
+(0-255) of the port against 37 page-0 frames of the emulated original.
+Current figures, against all 1858 displayed frames: mean 4.59, 408
+frames exact; table in the README.</em></p>
 <p><img src="figures/compare_scenes_1.png" alt="contact sheet 1" /> <img
 src="figures/compare_scenes_2.png" alt="contact sheet 2" /></p>
 <p><em>Figures: port (left) against the emulator's reference frame
@@ -422,9 +426,8 @@ z-tested at the centre pixel against the scene depth.</li>
 <li><strong>Start flash</strong>: script command 7 fades from red over
 40 ticks counted from the scene's first frame (172.0), applied over the
 whole frame.</li>
-<li>The reference frames are displayed with a 0-2 frame lag (the image
-only changes every third 7-tick frame during this scene), which explains
-small position offsets.</li>
+<li>The old reference frames are 0-2 frames old, because they read one
+of the engine's three pages (asm write-up, section 57).</li>
 </ul>
 <h3 id="0room33ds-73720-bytes">0room3.3ds (73720 bytes)</h3>
 <ul>
@@ -1593,11 +1596,12 @@ Hyper.dat</h3>
 <p><code>shots/contact_original.png</code> (frames of the original
 running under emulation, every 5 s) and
 <code>shots/contact_port.png</code> (the port) and the side-by-side
-<code>shots/compare_all.png</code> (left = port, right = original).
-Honest numbers: mean absolute error <strong>50.9 / 255</strong> over
-those 37 frames: the structure (scene order, timing, sprites, camera
-paths, objects) matches; the lighting, particle looks and several
-scene-specific effects (tunnel, metaballs, flesh tube) are only
+<code>shots/compare_all.png</code> (left = port, right = original). Mean
+absolute error of the first version over those 37 frames: 50.9 / 255;
+today the normal player is at 4.59 / 255 over all 1858 displayed frames,
+408 of them exact (README): the structure (scene order, timing, sprites,
+camera paths, objects) matches; the lighting, particle looks and several
+scene-specific effects (metaballs, flesh tube) are only
 approximations.</p>
 <h3 id="halftone-scene-1369-1398-s---fully-reversed">Halftone scene
 (136.9-139.8 s) - fully reversed</h3>
