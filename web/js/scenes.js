@@ -193,16 +193,16 @@ function m(a,b){
   let q=134217729*a;const ah=q-(q-a),al=a-ah;q=134217729*b;const bh=q-(q-b),bl=b-bh,e=((ah*bh-p)+ah*bl+al*bh)+al*bl;   // exact product = p+e
   if(e===0||(e>0)===(p>0))return p;_f32[0]=p;_i32[0]--;return _f32[0];}
 function c(v){_f32[0]=v;const f=_f32[0];if(Math.abs(f)>Math.abs(v)){_i32[0]--;return _f32[0];}return f;}
-function forceGrids(t){
+export function forceGrids(t){
   const NX=41,NY=26,g1=new Int32Array(NX*NY*2),g2=new Int32Array(NX*NY*2),T=k=>m(t,k),sin=Math.sin,cos=Math.cos;
   for(let row=0;row<NY;row++)for(let col=0;col<NX;col++){
     const x=col-20,y=row-13,k=(row*NX+col)*2,r=c(Math.sqrt(x*x+y*y)),P=c(r*r);
     const S1=c(c(sin(m(P,0.00034))*2)+10),Cc=c(cos(m(P,0.0013))+5),A1=c(x*S1),B1=c(Cc*y);
     const sn=c(sin(c(m(r,0.3)+T(0.116)))*0.5),th=c(c(sin(c(m(r,0.7)+T(0.022)))*0.6)+sn),ct=cos(th),st=sin(th);
-    g1[k]=c(c(c(ct*A1)-c(st*B1))-c(cos(T(0.006))*256))*65536*256|0;g1[k+1]=c(c(c(ct*A1)-c(ct*B1))-c(sin(T(0.007))*256))*65536*256|0;
+    g1[k]=Math.trunc(c(c(c(ct*A1)-c(st*B1))-c(cos(T(0.006))*256))*65536)*256|0;g1[k+1]=Math.trunc(c(c(c(ct*A1)-c(ct*B1))-c(sin(T(0.007))*256))*65536)*256|0;
     const Sx=c(sin(m(c(r*x),0.001))+6),Cy=c(c(cos(m(c(r*y),0.002))*2)+14),A2=c(x*Sx),B2=c(Cy*y);
     const ph=c(c(sin(c(m(r,0.3)+T(0.003)))*0.3)+c(c(sin(c(m(r,0.3)+T(0.004)))*0.64)+T(0.07))),c2=cos(-ph),s2=sin(-ph);
-    g2[k]=c(c(c(c2*A2)-c(s2*B2))+c(sin(T(0.003))*256))*65536*256|0;g2[k+1]=c(c(c(s2*A2)+c(c2*B2))+c(sin(T(0.005))*256))*65536*256|0;}
+    g2[k]=Math.trunc(c(c(c(c2*A2)-c(s2*B2))+c(sin(T(0.003))*256))*65536)*256|0;g2[k+1]=Math.trunc(c(c(c(s2*A2)+c(c2*B2))+c(sin(T(0.005))*256))*65536)*256|0;}
   return {g1,g2};
 }
 // cell filler 0x34db4 into an 8-bit 320x200 surface (same integer pipeline as the swirl scene)
@@ -258,11 +258,11 @@ export function force(d,R,t){
       for(let y=0;y<8;y++)for(let x=0;x<8;x++){const inside=Math.sqrt((4-(y+.5))**2+(4-(x+.5))**2)<rad?1:0;_fmask[e*64+y*8+x]=inside;_fmask[2048+e*64+y*8+x]=1-inside;}}}
   if(!d.fA){d.fA=new Uint8Array(64000);d.fB=new Uint8Array(64000);}
   const G=forceGrids(T);fillLayer(G.g1,tx1.d,d.fA);fillLayer(G.g2,tx2.d,d.fB);
-  const L=c(c(Math.cos(c(c(T*0.034)+3.0159289474462017))*15000)+17000),fb=R.fb;
+  const L=c(c(Math.cos(c(m(T,0.034)+3.0159289474462017))*15000)+17000),fb=R.fb;
   for(let j=0;j<25;j++)for(let i=0;i<40;i++){
-    const a=c(c(Math.cos(c(T*0.11))*100)+c(i*8-160)),b=c(c(Math.sin(c(T*0.093))*90)+c(j*8-100)),F=c(L/c(c(c(a*a)+c(b*b))+L)),m=(c(F*63)&63)*64;
+    const a=c(c(Math.cos(m(T,0.11))*100)+c(i*8-160)),b=c(c(Math.sin(m(T,0.093))*90)+c(j*8-100)),F=c(L/c(c(c(a*a)+c(b*b))+L)),disc=(c(F*63)&63)*64;
     for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-      const o=(j*8+y)*320+i*8+x,sel=_fmask[m+y*8+x],P=sel?P2:P1,k=(sel?d.fB:d.fA)[o]*3;
+      const o=(j*8+y)*320+i*8+x,sel=_fmask[disc+y*8+x],P=sel?P2:P1,k=(sel?d.fB:d.fA)[o]*3;
       fb[(VY+j*8+y)*W+i*8+x]=0xff000000|(P[k+2]<<16)|(P[k+1]<<8)|P[k];}}
 }
 // ---- 140.0-143.8 s: morph2.3ds object over a 4-attractor warped grid (callback 0x25ac8, grid 0x25738, textures blob.png 8-bit + its palette). x87 is single-precision/chop like the halftone scene (c()).
