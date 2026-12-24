@@ -1,7 +1,7 @@
 // scenes.js - the demo's scenes, reconstructed from the original's render callbacks (see WRITEUP-effects.md).
 // Each: {t0,t1 (s of music), tex:[extra textures], render(demo,R,localTime,t)}. Everything is a pure function of t.
 import {drawScene,norm,W,H,VY,VH} from './engine.js';
-import {holeFrame} from './holefx.js';
+import {photoGrids} from './port/photos.js';
 const TICK=70;   // the original advances 3DS keyframes with its 70 Hz timer
 const hash=(n)=>{n=Math.imul(n^61,0x45d9f3b);n^=n>>>15;n=Math.imul(n,0x2c1b3c6d);n^=n>>>12;return (n>>>0)/4294967296;};
 // material table from the .3DS: map -> texture, reflection map -> env, bump -> bump
@@ -217,7 +217,7 @@ function fillLayer(g,idx,out){
       for(let x=0;x<8;x++,o++){out[o]=idx[(((cv>>8)&255)<<8)|((cu>>8)&255)]&255;cu+=su;cv+=sv;}
     }}
 }
-// The ray-traced two-layer effect (callback 0x20bc4): grids from holefx.js (the original's code), cell filler 0x34db4 into two layers, compositor 0x351ef:
+// The ray-traced two-layer effect (callback 0x20bc4): grids from port/photos.js, cell filler 0x34db4 into two layers, compositor 0x351ef:
 // per pixel (c1*s>>7)+(c2*s>>7) per channel, s = shade (top byte of a 32-bit value interpolated bilinearly inside each 8x8 cell).
 function fillRGB(g,tex,out){
   const NX=41,td=tex.d;
@@ -231,10 +231,9 @@ function fillRGB(g,tex,out){
     }}
 }
 let _hl1=null,_hl2=null;
-export function holeScene(d,R,t){
+export function holeScene(d,R,n){   // n = call number of the callback, from 1 (one per 7 ticks)
   const t1=d.tex['holemap0'],t2=d.tex['holemap1'];if(!t1||!t2)return;
-  const n=Math.max(1,Math.min(137,Math.ceil((t-114.9)*10-1e-6)));   // one call of the callback per 7-tick frame, the first at 115.0 s
-  const {g0,g1,sh}=holeFrame(n);
+  const {g0,g1,sh}=photoGrids(n);
   if(!_hl1){_hl1=new Uint32Array(64000);_hl2=new Uint32Array(64000);}
   fillRGB(g0,t1,_hl1);fillRGB(g1,t2,_hl2);
   const fb=R.fb;
@@ -407,7 +406,7 @@ export const SCENES=[
  {name:'piikit2',t0:93.7,t1:100.7,render(d,R,lt,t){SCENES[6].draw(d,R,t,742+70*lt,'Camera03');}},
  {name:'metaballs',t0:100.7,t1:114.9,tex:['envi2','isomap','metanain'],
   render(d,R,lt,t){metaballs(d,R,t,lt-0.1);}},
- {name:'photos',t0:114.9,t1:128.6,tex:['holemap0','holemap1'],render(d,R,lt,t){holeScene(d,R,t);}},
+ {name:'photos',t0:114.9,t1:128.6,tex:['holemap0','holemap1'],render(d,R,lt,t){holeScene(d,R,Math.max(1,Math.ceil(lt*10-1e-6)));}},
  {name:'swirl',t0:128.6,t1:143.8,tex:['holemap0','holemap1','mulju00a','mulju00b','mulju00aidx','mulju00bidx','mefisidx','forcemaoidx','mefis','forcemap','forcemao','metamap0','fil','doom','envplane','blob','blobidx','mormap','morenv','morbump'],
   // four sub-scenes (the original's scene tick restarts at 128.6, 132.9, 136.9 and 140.0 s); textures chosen by colour (the original recolours them with palettes; sub-scene 2's hue is approximate)
   render(d,R,lt,t){if(t<132.9){swirl1(d,R,t);return;}if(t>=132.9&&t<136.9){swirl2(d,R,t-132.9-0.1);return;}if(t>=136.9&&t<139.8){force(d,R,t-136.9-0.1);return;}const SUB=[[128.6,'mulju00a'],[132.9,'mulju00a'],[136.9,'forcemao'],[140.0,'holemap1']];let k=0;while(k<3&&t>=SUB[k+1][0])k++;

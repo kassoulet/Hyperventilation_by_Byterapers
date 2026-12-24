@@ -3,7 +3,7 @@ import {lavaTunnel,holeScene,swirl2,force} from '../scenes.js';
 import {eventFrame} from './clock.js';
 export const EXACT=[
   {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
-  {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,114.9+tick/70);}},          // 0x20bc4
+  {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,Math.ceil(tick/7));}},       // 0x20bc4
   {name:'swirl',start:132.74307,end:136.71366,render(d,R,tick){swirl2(d,R,(tick+1e-6)/70);}},             // 0x21f28
   {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
   {name:'halftone 2',start:147.1916,end:149.94895,render(d,R,tick){force(d,R,tick/70);}},

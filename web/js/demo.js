@@ -2,7 +2,6 @@
 import {parse3DS} from './s3ds.js';
 import {W,H,VY,VH,Tex,Raster,Scene3D,loadTex,drawScene,Camera,norm,rad} from './engine.js';
 import {SCENES,autoMats,setPSeeds} from './scenes.js';
-import {initHole} from './holefx.js';
 import {exactSceneAt} from './port/scenes.js';
 import {EVENT_GRID} from './port/clock.js';
 import {drawLayer,spriteTable} from './port/layer2d.js';
@@ -28,7 +27,6 @@ export class Demo{
     setPSeeds(await (await fetch(base+'pseeds.json')).json(),await (await fetch(base+'pseeds_flesh.json')).json(),await (await fetch(base+'pseeds_tv.json')).json());
     this.jit=new Map((await (await fetch(base+'jitter.json')).json()).map(r=>[r[0]*64+r[1],r]));   // per call (tick/7) and sprite slot: centre (x,y) and rand()%256 of the timed-effect updater 0x22c46-0x22dc3 (jitter rand()%range-range/2 on x and y, alpha flicker 0.9+0.2*r/256), from the emulator
     this.blur=await (await fetch(base+'blur.json')).json();   // radius of the horizontal box blur the original's flip routine applies on the beat (0x43d00), per call
-    initHole(await (await fetch(base+'holefx.json')).json());
     this.lrec=await (await fetch(base+'lights.json')).json();   // the lighter's light list (colour, position, inner^2, outer^2, multiplier) per frame, from the emulator
     this.flares=await (await fetch(base+'flares.json')).json();   // lights flagged for lens flares, per call of the original's 0x31180 (see WRITEUP-asm.md 24)
     this.fog=await (await fetch(base+'fog.json')).json();   // [t,flag,k] per original frame: depth-fade state of the original's lighter
