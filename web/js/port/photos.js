@@ -1,8 +1,7 @@
 // photos.js - geometry of the two-layer background under the photos (114.9-128.5 s, callback 0x20bc4). A camera circles inside the surface 1e-5*y^4 - x^2 - z^2 + 64 = 0 (a hole that widens up and
 // down); one ray per corner of the 40x25 grid of 8x8 cells is intersected with it by solving the quartic, and with a cylinder map at distance 500 for the background layer. The filler interpolates between corners.
 // The set-up runs with the x87 at 24-bit precision (c = one operation rounded toward zero); the ray loop 0x202a4 switches to 64-bit precision and only its float32 stores round (c there = a store).
-const f32=new Float32Array(1),i32=new Int32Array(f32.buffer);
-function c(v){f32[0]=v;if(Math.abs(f32[0])>Math.abs(v))i32[0]--;return f32[0];}
+import {chop as c} from './clock.js';
 const NX=41,NY=26,EPS=1e-5,F=Math.fround,THIRD=1/3;
 const cbrt=v=>v<0?-Math.pow(-v,THIRD):Math.pow(v,THIRD);
 // real roots into out[], return their number.  x^2+bx+c (0x35548)

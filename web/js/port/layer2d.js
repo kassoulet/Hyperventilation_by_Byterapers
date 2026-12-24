@@ -1,9 +1,7 @@
 // layer2d.js - the original's 2D layer (updater 0x22a48): sprites, photos and the screen fader, drawn over a finished 3D/tunnel frame. Integer pixel rules of the original blitters.
 // Framebuffer pixels are 0xffBBGGRR; the demo's viewport is the 320x200 area starting at row VY.
 import {W,VY,VH} from '../engine.js';
-import {layerAt,photoAlpha,faderAlpha} from './clock.js';
-const f32=new Float32Array(1),i32=new Int32Array(f32.buffer);
-const chop=v=>{f32[0]=v;if(Math.abs(f32[0])>Math.abs(v))i32[0]--;return f32[0];};       // one x87 operation at 24 bits, rounded toward zero
+import {layerAt,photoAlpha,faderAlpha,chop} from './clock.js';
 const sat=v=>v>255?255:v,floor0=v=>v<0?0:v;
 const STAMP=1,LIGHT=2;  // sprite kinds: 1 opaque with a transparent colour, 2 added to (or subtracted from) the picture
 const GREY=4,SUBTRACT=8;  // blitter flags (+0x18 of the sprite record); GREY: the 8-bit texel is the brightness itself, no palette (blue channel of the PNG)

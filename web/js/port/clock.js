@@ -9,7 +9,8 @@ export const TICKS=70,EVENT_GRID=7;
 export const eventFrame=(t,K)=>K*Math.ceil((t*TICKS+K)/K-1e-6);          // tick of the frame that executes a record at song time t
 const SPRITE_FN=0x222c4;                                                    // script records that call the sprite command switch
 const START=1,STOP=2,TO_FRONT=3,FADE_IN=4,FADE_OUT=5,FADE_TO=6,FLASH=7,FADER_OFF=8;
-export const chop=x=>{const f=Math.fround(x);if(Math.abs(f)>Math.abs(x)){const a=new Float32Array([f]),i=new Int32Array(a.buffer);i[0]--;return a[0];}return f;};   // x87 at 24-bit precision, round toward zero (control word 0x1c7f)
+const f32=new Float32Array(1),i32=new Int32Array(f32.buffer);
+export function chop(x){f32[0]=x;if(Math.abs(f32[0])>Math.abs(x))i32[0]--;return f32[0];}   // x87 at 24-bit precision, round toward zero (control word 0x1c7f)
 // Sprite nodes in drawing order (list 0x12c35c) and the screen fader, as the frame rendered at tick T sees them.
 // node: {id, age: ticks since its last command, dur: fade length, mode: 'show' | 'in' | 'out'}
 export function layerAt(events,T,K){
