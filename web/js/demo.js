@@ -34,7 +34,7 @@ export class Demo{
   }
   // position in the song: order * 64 + row
   songRow(t){const R=this.xm.rows;let lo=0,hi=R.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(R[m][2]<=t)lo=m;else hi=m-1;}return R[lo][0]*64+R[lo][1];}   // [0x10eb78]*64+[0x10eb80]
-  // The picture of tick T=floor(70t); every 7th tick is a frame of the reference run
+  // The picture of tick T=floor(70t). At 70 frames a second every tick is a frame of the run, at 10 (EVENT_GRID=7) every 7th
   // deep: how many frames back the screens reached when the chain of the picture was last painted in full
   renderAt(t){
     const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=3*K*Math.floor(T/(3*K));   // test mode shows page 0 of the original's three pages, drawn on every third frame

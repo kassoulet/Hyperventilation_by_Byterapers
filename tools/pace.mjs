@@ -1,4 +1,4 @@
-// [FPS=70] pace.mjs [URL]: how evenly the player draws in headless Firefox. Without URL it serves web/ on port 8348 itself. FPS=70: the player's ?fps=70 option. Run it with nothing else heavy on the machine.
+// [FPS=10] pace.mjs [URL]: how evenly the player draws in headless Firefox. Without URL it serves web/ on port 8348 itself. FPS=10: the player's ?fps=10 option. Run it with nothing else heavy on the machine.
 // In every scene: seek, then the gaps between screen refreshes during the first 0.7 s after the seek (first) and the following 3 s. The player draws in the refresh callback, so a slow
 // picture shows as a long gap. The player may also leave a picture standing while it prepares others, so the pictures that really changed are counted too, with the longest wait for one. Fails when more than 2% of the later gaps of a scene are over 40 ms.
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';

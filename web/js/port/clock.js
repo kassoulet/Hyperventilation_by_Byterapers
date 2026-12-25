@@ -3,9 +3,9 @@
 // T = tick counter while a frame renders, K = ticks since the previous frame (1 on a machine that keeps up with the timer, 7 in the emulator's reference run).
 // A script record at song time e.t is executed after the render of the first frame whose *previous* poll of the player has reached it: T-K >= 70*e.t. Every timer it starts reads
 // T-that frame at the next renders, so the whole 2D state is a function of (T,K) and seeking needs no replay.
-// The port uses K=EVENT_GRID=7 for the script (records take effect at the ticks of the emulator's reference run, up to 6 ticks = 86 ms later than on a machine that draws every tick) and any T for the drawing:
+// The port uses K=EVENT_GRID for the script. By default it is 1 (run.js): every tick is a frame of the run at 70 frames a second. With ?fps=10 it is 7: records take effect at the ticks of the emulator's
+// first reference run, up to 6 ticks = 86 ms later, and T is still any tick:
 // it moves at the display's rate, and on every 7th tick it is the reference run's frame.
-// With ?fps=70 EVENT_GRID is 1 (run.js): every tick is a frame of that run.
 import {RUN} from './run.js';
 export const TICKS=70,EVENT_GRID=RUN.step;
 export const eventFrame=(t,K)=>K*Math.ceil((t*TICKS+K)/K-1e-6);          // tick of the frame that executes a record at song time t

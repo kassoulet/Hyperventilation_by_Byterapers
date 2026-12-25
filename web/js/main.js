@@ -4,7 +4,7 @@ import {CHAPTERS,chapterAt} from './port/scenes.js';
 import {RUN} from './port/run.js';
 const TEST=new URLSearchParams(location.search).has('test');window.demoTest=TEST;
 const $=id=>document.getElementById(id);
-if(RUN.step===1)document.querySelector('small').append(' - the run at 70 frames a second');   // ?fps=70
+$('rate').innerHTML=RUN.step===1?'As on a fast PC, 70 frames a second. <a href="?fps=10">See it at 10 frames a second</a>':'As on a slow PC, 10 frames a second. <a href="?fps=70">See it at 70 frames a second</a>';
 const d=new Demo();window.demo=d;
 const cvs=$('c'),ctx=cvs.getContext('2d');
 // playing = what the user wants; the clock runs when that is set and the music is not loading. music: 'none' until the first Play, then 'loading', then 'ready', or 'failed' (the picture then runs without sound)
