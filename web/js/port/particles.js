@@ -3,36 +3,39 @@
 import {add,sub,mul,div} from './fp.js';
 import {addSprite,inSight} from './flares.js';
 import {chop} from './clock.js';
-const TICKS=7,DT=chop(0.1),HALF_DT2=mul(mul(DT,DT),0.5),DRAG=Math.fround(0.01),MAX=1000,f=Math.fround;
+const TICKS=7,DT=chop(0.1),HALF_DT2=mul(mul(DT,DT),0.5),DRAG=Math.fround(0.01),MAX=1000,RECENT=12,CHECKPOINT=16,f=Math.fround;
 const row=(m,r,p)=>add(add(add(mul(m[r*3],p[0]),mul(m[r*3+1],p[1])),mul(m[r*3+2],p[2])),m[9+r]);
 // One emitter. spec: {rate (particles per tick), life (ticks), spread, colour, mass, size, grow (per second), gravity}; origin(call, rand): start position; seeds[call]: generator state
 export class Emitter{
   constructor(spec,seeds,origin){
     this.spec=spec;this.seeds=seeds;this.origin=origin;this.calls=[];seeds.forEach((s,j)=>{if(s)this.calls.push(j);});   // the scene comes back later with its particles as it left them
-    this.grow=chop(Math.pow(f(spec.grow),DT));this.done=0;this.live=[];}
-  // state after the update of call j; replayed from the start (or from the last frame shown) without drawing
+    this.grow=chop(Math.pow(f(spec.grow),DT));this.states=[[]];}
+  // Particles after the update of call j. States already computed are kept while they are likely to be asked for again: the last few calls (the picture feedback draws the frame
+  // before again) and every 16th (seeking back); a missing one is replayed from the nearest earlier state, without drawing.
   at(j){
-    let n=0;while(n<this.calls.length&&this.calls[n]<=j)n++;if(n<this.done){this.done=0;this.live=[];}
-    for(;this.done<n;this.done++){this.spawn(this.calls[this.done]);this.update();}
-    return this.live;
+    const {states,calls}=this;let n=0;while(n<calls.length&&calls[n]<=j)n++;
+    let k=n;while(!states[k])k--;
+    for(;k<n;k++){states[k+1]=this.update(this.spawn(states[k],calls[k]));const old=k+1-RECENT;if(old>0&&old%CHECKPOINT)states[old]=undefined;}
+    return states[n];
   }
-  spawn(j){
-    const S=this.spec;let state=this.seeds[j]>>>0;const rand=()=>{state=(Math.imul(state,0x41c64e6d)+0x3039)>>>0;return state>>>16&0x7fff;},range=(k,o)=>add(mul(rand()%1000,k),o);
-    for(let i=0;i<S.rate*TICKS&&this.live.length<MAX;i++){
+  // neither changes the list or the particles it is given
+  spawn(before,j){
+    const S=this.spec,live=before.slice();let state=this.seeds[j]>>>0;const rand=()=>{state=(Math.imul(state,0x41c64e6d)+0x3039)>>>0;return state>>>16&0x7fff;},range=(k,o)=>add(mul(rand()%1000,k),o);
+    for(let i=0;i<S.rate*TICKS&&live.length<MAX;i++){
       const spread=f(S.spread),tint=()=>add(mul(mul(rand()%1000,spread),0.002),-spread),tints=[tint(),tint(),tint()];
       const colour=tints.map((t,c)=>Math.max(0,Math.min(255,Math.trunc(add(mul(t,128),S.colour[c]))))),p=this.origin(j,rand),v=[range(0.01,-5),range(0.01,-5),range(0.01,-5)];
-      this.live.push({p,v,colour,inverse:div(1,add(mul(rand(),2**-16),S.mass)),size:range(0.005,S.size),life:S.life});
+      live.push({p,v,colour,inverse:div(1,add(mul(rand(),2**-16),S.mass)),size:range(0.005,S.size),life:S.life});
     }
+    return live;
   }
-  update(){                                                                 // gravity, air drag towards rest, then position and size
+  update(live){                                                               // gravity, air drag towards rest, then position and size
     const {gravity}=this.spec,out=[];
-    for(const q of this.live){
-      q.life-=TICKS;if(q.life<=0)continue;
-      for(let k=0;k<3;k++){const v=add(q.v[k],mul(gravity[k],DT));q.v[k]=add(mul(mul(sub(0,v),DRAG),q.inverse),v);}
-      for(let k=0;k<3;k++)q.p[k]=add(add(q.p[k],mul(q.v[k],DT)),mul(gravity[k],HALF_DT2));
-      q.size=mul(q.size,this.grow);out.push(q);
+    for(const q of live){
+      const life=q.life-TICKS;if(life<=0)continue;const v=[0,0,0],p=[0,0,0];
+      for(let k=0;k<3;k++){const fall=add(q.v[k],mul(gravity[k],DT));v[k]=add(mul(mul(sub(0,fall),DRAG),q.inverse),fall);p[k]=add(add(q.p[k],mul(v[k],DT)),mul(gravity[k],HALF_DT2));}
+      out.push({p,v,colour:q.colour,inverse:q.inverse,size:mul(q.size,this.grow),life});
     }
-    this.live=out;
+    return out;
   }
 }
 export function drawParticles(engine,emitter,j,image){                      // 0x32f10: a glowing square, dimmer with age; not drawn when it is small on screen or its centre is hidden

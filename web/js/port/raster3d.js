@@ -19,9 +19,10 @@ export function hazeTable(colour,near,far){
   return T;}
 export class Raster3D{
   // shade: 64 light rows of 256, colour*row>>6 (0x149a18); the picture is 0xRRGGBB in a Uint32Array of width*height
-  constructor(width,height){this.w=width;this.h=height;this.shade=SHADE;this.haze=null;this.fb=new Uint32Array(width*height);this.zb=new Uint16Array(width*height);
+  constructor(width,height){this.w=width;this.h=height;this.shade=SHADE;this.haze=null;this.rows=null;this.fb=new Uint32Array(width*height);this.zb=new Uint16Array(width*height);
     this.px=new Int32Array(3);this.py=new Int32Array(3);this.u=new Float32Array(3);this.v=new Float32Array(3);this.vert=new Int32Array(3);
     this.right={i:0,x:0,dx:0,rows:0};this.left={i:0,x:0,dx:0,rows:0,u:0,du:0,v:0,dv:0,iz:0,diz:0,r:0,dr:0,g:0,dg:0,b:0,db:0,z:0,dz:0};}
+  // rows: null, or a flag per row; the colour of the other rows is not needed, only their depth (which hides or shows flares and particles)
   clear(){this.fb.fill(0);this.zb.fill(0xffff);}
   // P: vertex pool; v0..v2: vertex numbers; uv: [u0,v0,u1,v1,u2,v2] at offset o; back: the face is seen from behind (corner order reversed, 0x42fdd)
   // lit: gouraud light times texel; otherwise the texel alone (0x5b89c, 0x5bdf7)
@@ -96,22 +97,27 @@ export class Raster3D{
     }
     this.r=r;this.g=g;this.b=saved;this.z=z;
   }
+  depthOnly(o,n){
+    const {zb,dz}=this;let z=this.left.z;for(;n>0;n--,o++,z=(z+dz)|0){const depth=(z>>>6)&0xffff;if(depth<zb[o])zb[o]=depth;}
+  }
   startSpan(){const L=this.left;this.r=L.r;this.g=L.g;this.b=L.b;this.z=L.z;}
-  fillAffine(P,y,rows,tex){
-    const L=this.left,{u:U,v:V}=this;this.spanSteps(P);const gu=this.gradient(U[0],U[1],U[2]),gv=this.gradient(V[0],V[1],V[2]),du=Math.trunc(gu),dv=Math.trunc(gv);
+  fillAffine(P,y,height,tex){
+    const L=this.left,{u:U,v:V,rows}=this;this.spanSteps(P);const gu=this.gradient(U[0],U[1],U[2]),gv=this.gradient(V[0],V[1],V[2]),du=Math.trunc(gu),dv=Math.trunc(gv);
     for(;;y++){
       const x0=ceilFix(L.x),n=(ceilFix(this.right.x)-x0)|0;
-      if(n>0){const pre=((x0-L.x)|0)*SUBPIX;this.startSpan();
+      if(n>0&&rows&&!rows[y])this.depthOnly(y*this.w+(x0>>16),n>>>16);
+      else if(n>0){const pre=((x0-L.x)|0)*SUBPIX;this.startSpan();
         this.pixels(y*this.w+(x0>>16),n>>>16,(L.u+Math.trunc(mul(gu,pre)))|0,(L.v+Math.trunc(mul(gv,pre)))|0,du,dv,tex);}
-      if(--rows===0)return;this.nextRow(P,false);
+      if(--height===0)return;this.nextRow(P,false);
     }
   }
-  fillPerspective(P,y,rows,tex){
-    const L=this.left,[a,b,c]=this.vert,{u:U,v:V}=this;this.spanSteps(P);
+  fillPerspective(P,y,height,tex){
+    const L=this.left,[a,b,c]=this.vert,{u:U,v:V,rows}=this;this.spanSteps(P);
     const gu=this.gradient(U[0],U[1],U[2]),gv=this.gradient(V[0],V[1],V[2]),gz=this.gradient(P.iz[a],P.iz[b],P.iz[c]),gu16=gu*SPAN,gv16=gv*SPAN,gz16=gz*SPAN;
     for(;;y++){
       const x0=ceilFix(L.x),n=(ceilFix(this.right.x)-x0)|0;
-      if(n>0){
+      if(n>0&&rows&&!rows[y])this.depthOnly(y*this.w+(x0>>16),n>>>16);
+      else if(n>0){
         const pre=((x0-L.x)|0)*SUBPIX;let u=add(mul(gu,pre),L.u),v=add(mul(gv,pre),L.v),iz=add(mul(gz,pre),L.iz),w=div(1,iz),o=y*this.w+(x0>>16);
         let u0=toInt(mul(u,w)),v0=toInt(mul(v,w));this.startSpan();
         for(let left=n>>>16;left>0;left-=SPAN){
@@ -119,7 +125,7 @@ export class Raster3D{
           this.pixels(o,Math.min(left,SPAN),u0,v0,(u1-u0|0)>>4,(v1-v0|0)>>4,tex);o+=SPAN;u0=u1;v0=v1;
         }
       }
-      if(--rows===0)return;this.nextRow(P,true);
+      if(--height===0)return;this.nextRow(P,true);
     }
   }
 }

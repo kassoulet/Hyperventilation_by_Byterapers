@@ -24,7 +24,7 @@ export class Stage{
   render(R,cameraName,frame,previous,between,zoom){
     const {scene,look}=this,camera=scene.camera(cameraName,frame,zoom),per=div(1,camera.far);
     engine.lens={scale:160,aspect:0.625,cx:159.5,cy:99.5,depthScale:div(4128768,camera.far),bucketScale:mul(per,4999)};
-    raster.clear();raster.haze=this.haze;engine.haze=this.look.haze;engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
+    raster.clear();raster.haze=this.haze;raster.rows=R.rows;engine.haze=this.look.haze;engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
     scene.draw(engine,frame,previous);engine.finish();
     // This callback does not clear the picture first: a pixel no polygon covers keeps what the buffer held, the picture of two frames ago (two buffers). R.holes counts them, R.under is that picture.
     // With a backdrop the callback copies a picture into the buffer first instead.

@@ -40,8 +40,11 @@ export function drawSprite(fb,tex,cx,cy,kind,flags,alpha){
 // Feedback of the spikes room (0x1f4c0, sprite record 0x10ec40, blitter 0x53c15): a 320x200 picture added at half size and half brightness in the top left quarter.
 // The blitter tests one 32-bit texel and draws the next (0x53cb4-0x53ccb). The top byte counts in the test: polygons leave 0 there, sprites 255, and this blitter the green of
 // the pixel it drew before in the row, so black pixels are skipped or not depending on what drew them.
+const halfRows=span(50,100,VH,VH-0.5);
+// Rows of a picture that can still be seen when it is `depth` pictures back in the feedback: half of them each time
+export const rowsSeen=[null];for(let d=1;d<=16;d++){const rows=new Uint8Array(VH),nearer=rowsSeen[d-1];for(let j=0;j<halfRows.n;j++)if(!nearer||nearer[halfRows.first+j])rows[(halfRows.u+j*halfRows.du)>>16]=1;rowsSeen.push(rows);}
 export function addHalfPicture(fb,picture){
-  const X=span(80,160,W,W-0.5),Y=span(50,100,VH,VH-0.5);
+  const X=span(80,160,W,W-0.5),Y=halfRows;
   for(let j=0;j<Y.n;j++){const row=((Y.u+j*Y.du)>>16)*W;let o=(VY+Y.first+j)*W+X.first,top=0;
     for(let i=0,u=X.u;i<X.n;i++,o++,u+=X.du){
       if(!picture[row+(u>>16)])continue;const s=picture[row+(u+X.du>>16)],p=fb[o],g=sat(((p>>8)&255)+((s>>9)&127));

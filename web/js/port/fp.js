@@ -1,8 +1,7 @@
 // fp.js - x87 arithmetic of the original's 3D engine: 24-bit precision, round toward zero (control word 0x1c7f).
 // chop(x) (clock.js) is right for one exact product of two floats. A sum or a quotient can be rounded by the JS double first, up to the next float: add/sub/div undo that.
 import {chop} from './clock.js';
-const f32=new Float32Array(1),i32=new Int32Array(f32.buffer);
-const stepDown=v=>{f32[0]=v;i32[0]--;return f32[0];};                     // next float toward zero
+const BELOW=1-2**-24,stepDown=v=>Math.fround(v*BELOW);                    // next float toward zero (see chop)
 export const mul=(a,b)=>chop(a*b);
 export function add(a,b){
   const s=a+b,r=chop(s);if(r!==s||r===0)return r;

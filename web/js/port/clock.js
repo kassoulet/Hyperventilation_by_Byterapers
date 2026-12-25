@@ -9,8 +9,10 @@ export const TICKS=70,EVENT_GRID=7;
 export const eventFrame=(t,K)=>K*Math.ceil((t*TICKS+K)/K-1e-6);          // tick of the frame that executes a record at song time t
 const SPRITE_FN=0x222c4;                                                    // script records that call the sprite command switch
 const START=1,STOP=2,TO_FRONT=3,FADE_IN=4,FADE_OUT=5,FADE_TO=6,FLASH=7,FADER_OFF=8;
-const f32=new Float32Array(1),i32=new Int32Array(f32.buffer);
-export function chop(x){f32[0]=x;if(Math.abs(f32[0])>Math.abs(x))i32[0]--;return f32[0];}   // x87 at 24-bit precision, round toward zero (control word 0x1c7f)
+// x87 at 24-bit precision, round toward zero (control word 0x1c7f): the nearest float, or the one before it when that is too big. r*BELOW lies between r and the next float
+// toward zero, nearer to that one (exactly on it for powers of two), so rounding gives it.
+const BELOW=1-2**-24;
+export function chop(x){const r=Math.fround(x);return Math.abs(r)>Math.abs(x)?Math.fround(r*BELOW):r;}
 // Sprite nodes in drawing order (list 0x12c35c) and the screen fader, as the frame rendered at tick T sees them.
 // node: {id, age: ticks since its last command, dur: fade length, mode: 'show' | 'in' | 'out'}
 export function layerAt(events,T,K){

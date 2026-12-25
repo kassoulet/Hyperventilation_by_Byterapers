@@ -4,7 +4,7 @@ import {W,H,VY,VH,Tex,Raster,Scene3D,loadTex,drawScene,Camera,norm,rad} from './
 import {SCENES,autoMats,setPSeeds} from './scenes.js';
 import {exactSceneAt} from './port/scenes.js';
 import {EVENT_GRID,chop,shakeAt} from './port/clock.js';
-import {drawLayer,shakeRows,addHalfPicture,flipFlash,spriteTable} from './port/layer2d.js';
+import {drawLayer,shakeRows,addHalfPicture,rowsSeen,flipFlash,spriteTable} from './port/layer2d.js';
 const XL=0;const FBDEPTH=3;
 const FLIPS=new Map([['lava tunnel',7],['room',7],['portrait',7],['hallu',0],['hallu2',0],['piikit',0],['piikit2',0],['space',0],['blob',7],['photos',0],['balls',7],['tv',7]]);   // scene -> lag (ticks) its clock formula assumes   // scenes whose reference frames show the 21-tick flip lag (checked on 32.5/37.5/42.5 s in the emulator; the other scenes' clocks were fitted with the constant 7-tick lag)
 const KICK=[10.137,7.802,5.77,4.044,2.624,1.509,0.703,0.199,0.005];   // degrees, see Demo.kickK
@@ -13,7 +13,7 @@ let FD=0.19;const FD0=()=>window.FD0!==undefined?window.FD0:0.19;const FDTV=0.45
 //   // sprite fades start ~2 frames after the script event (measured: 122.136 event, first alpha step at 122.33)
 const GHOSTS=[[35,10,53,20,3.1],[18,22,53,16,1.9],[52,2,10,24,1.3],[12,50,10,12,0.7],[3,24,27,14,0.34],[33,24,47,32,-0.2],[20,50,10,16,-0.35],[50,3,26,20,-0.9],[5,21,40,28,-1.5],[35,11,20,48,-2.3]];   // r,g,b multiplier, size, position along the axis (0x106b08, stride 0x14)
 // frames of feedback that still show (each halves the light, so eight at most), and pictures remembered while playing
-const FEEDBACK_DEPTH=8,PICTURES=24;
+const FEEDBACK_DEPTH=8,PICTURES=24,WARM_UP=[1,45,73,83.1,93,100,144];
 export class Demo{
   constructor(){this.pictures=new Map();this.R=new Raster();this.tex={};this.sc3={};this._m={};this.script=null;this.xm=null;this.t=0;this.cv=document.createElement('canvas');this.cv.width=W;this.cv.height=H;this.ctx=this.cv.getContext('2d');this.img=this.ctx.createImageData(W,H);this.u32=new Uint32Array(this.img.data.buffer);}
   async load(progress){
@@ -45,6 +45,8 @@ export class Demo{
     // the original's load order (hooked on the object builder 0x2d261): the static uv/material arrays carry over from file to file (WRITEUP-asm.md 47)
     for(const n of ['morph','0room3','space2','piikit2','hallu','morph','morph2','meta1','dmoykk2','tvfin','ball2']){const sc=parse3DS(bufs[n]);if(this.sc3[n])continue;this.sc3[n]={sc,S:new Scene3D(sc)};this.sc3[n].S.anim=this.lanim[n];this.sc3[n].S.lrec=this.lrec;if(n==='0room3')this.sc3[n].S.planarUV=true;}
     for(const S of SCENES)if(S.init)S.init(this);
+    for(const t of WARM_UP)this.renderAt(t);                                  // builds the meshes and textures of every ported 3D scene now, not in the first frame that shows it
+    this.pictures.clear();
   }
   // sprite state at time t from the script events (start/stop/fades)
   songRow(t){const R=this.xm.rows;let lo=0,hi=R.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(R[m][2]<=t)lo=m;else hi=m-1;}return R[lo][0]*64+R[lo][1];}   // [0x10eb78]*64+[0x10eb80]
@@ -86,27 +88,40 @@ export class Demo{
   // Scenes ported exactly (js/port/): the frame of tick T=floor(70t); every 7th tick is a frame of the reference run
   renderExact(t){
     const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=21*Math.floor(T/21);   // test mode shows page 0 of the original's three pages, drawn on every third frame
-    if(!this.paint(T,0))return false;
+    const last=this.shown;this.shown=T;if(!this.paint(T,0))return false;
     const fb=this.R.fb,shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake.count,this.pseeds.shake[shake.flip]);
     for(let i=0;i<fb.length;i++)fb[i]|=0xff000000;   // the scenes use the top byte (see addHalfPicture)
-    this.u32.set(fb);this.ctx.putImageData(this.img,0,0);return true;
+    this.u32.set(fb);this.ctx.putImageData(this.img,0,0);this.fillGap(last,T);return true;
+  }
+  // A display slower than 70 Hz skips some ticks, but the picture of a skipped tick is needed 7 ticks later by the feedback. Painting it right away, from the picture before it that is
+  // still there, costs one picture; left out, the missing ones add up and a later frame has to paint the whole chain. Changes nothing that is shown.
+  fillGap(last,T){
+    if(!(T-last>1&&T-last<=EVENT_GRID)||!exactSceneAt(this.script.events,T,EVENT_GRID).feedback)return;
+    for(let skipped=T-1;skipped>last;skipped--)if(!this.pictures.has(skipped)&&this.pictures.has(skipped-EVENT_GRID)){
+      const shown=this.R.fb.slice();this.paint(skipped,1);this.R.fb.set(shown);return;}
   }
   // The finished picture of tick T for the scenes ported exactly; false for the others. A scene with 'feedback' adds the picture of the frame before (7 ticks), at half size and brightness.
   paint(T,depth){
     const S=exactSceneAt(this.script.events,T,EVENT_GRID);if(!S)return false;
     const before=S.feedback&&depth<FEEDBACK_DEPTH?this.pictureAt(T-EVENT_GRID,depth+1):null;
-    this.t=T/70;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;R.holes=0;R.under=null;S.render(this,R,S.local);
+    this.t=T/70;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;R.holes=0;R.under=null;R.rows=S.feedback?rowsSeen[depth]:null;S.render(this,R,S.local);
     if(R.holes&&!depth){const under=this.pictureAt(T-2*EVENT_GRID,1);this.t=T/70;R.clear(0);R.cam=null;R.under=under;S.render(this,R,S.local);}     // see Stage.render
     if(before)addHalfPicture(R.fb,before);
     this.draw2D(T);this.keep(T,depth);return true;
   }
-  // Viewport pixels of an earlier frame: remembered from playing, or painted now (after a seek). A picture painted deep in the chain lacks its own faintest feedback, so it only
+  // Viewport pixels of an earlier frame: remembered from playing, or painted now (after a seek). A picture painted deep in the chain lacks its own faintest feedback and
+  // the rows that nobody sees at that depth, so it only
   // serves requests at least as deep.
   pictureAt(T,depth){
     const known=this.pictures.get(T);if(known&&known.depth<=depth)return known.pixels;
     if(!this.paint(T,depth)){this.renderAt(T/70+1e-6,FBDEPTH);this.keep(T,0);}
     return this.pictures.get(T).pixels;}
-  keep(T,depth){const P=this.pictures;P.delete(T);if(P.size>=PICTURES)P.delete(P.keys().next().value);P.set(T,{depth,pixels:this.R.fb.slice(VY*W,(VY+VH)*W)});}
+  // When the store is full, the picture farthest in time from the frame on screen goes. (Dropping the oldest one instead let the chain painted after a seek, eight pictures per tick,
+  // push out the pictures the next ticks needed, so every frame painted a whole chain again.)
+  keep(T,depth){
+    const P=this.pictures;P.delete(T);
+    if(P.size>=PICTURES){let far=null;for(const k of P.keys())if(far===null||Math.abs(k-this.shown)>Math.abs(far-this.shown))far=k;P.delete(far);}
+    P.set(T,{depth,pixels:this.R.fb.slice(VY*W,(VY+VH)*W)});}
   // sprites, photos and fader, then the flip's beat blur, at tick T
   draw2D(T){
     drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});

@@ -37,6 +37,7 @@ export class Raster{
     const ew=env?env.w:0,eh=env?env.h:0,ewm=ew-1,ehm=eh-1,ed=env?env.d:null;
     const bw=bump?bump.w:0,bh=bump?bump.h:0,bwm=bw-1,bhm=bh-1,bd=bump?bump.d:null;
     const fr=m.r===undefined?1:m.r,fg=m.g===undefined?1:m.g,fbl=m.b===undefined?1:m.b,envk=m.envk===undefined?1:m.envk,bk=m.bumpk===undefined?0.02:m.bumpk;
+    const litTexture=mode===1&&tex&&!fT&&!m.fx&&(tw&twm)===0&&(th&thm)===0;
     for(let y=y0;y<=y1;y++){
       const py=y+0.5;
       // x extents
@@ -52,6 +53,7 @@ export class Raster{
       const diz=g[0],duw=g[3],dvw=g[6],dr=g[9],dg=g[12],db=g[15],deu=g[18],dev=g[21];
       let o=y*W+x0;
       const fxOn=(mode&1)&&tex,fxw=!m.fx,p2=(tw&twm)===0&&(th&thm)===0;let fj=16,U0=0,V0=0,fdu=0,fdv=0;
+      if(litTexture){this.litTextureSpan(o,x1-x0+1,m,iz,uw,vw,r,gg,bb,g);continue;}
       for(let x=x0;x<=x1;x++,o++,fj++,iz+=diz,uw+=duw,vw+=dvw,r+=dr,gg+=dg,bb+=db,eu+=deu,ev+=dev){
         if(fxOn&&fj===16){   // the original's 16-pixel spans (0x60e00 variant, 0x5bd07): u,v exact (perspective) every 16th pixel, truncated to 16.16, stepped linearly in fixed point in between
           fj=0;const w0=1/iz,w1=1/(iz+16*diz);
@@ -78,6 +80,23 @@ export class Raster{
         else if(alp){const p=fb[o];const rr=(p&255)*(1-A)+R*A,g2=((p>>8)&255)*(1-A)+G*A,b2=((p>>16)&255)*(1-A)+B*A;fb[o]=0xff000000|(b2<<16)|(g2<<8)|rr;zb[o]=iz;}
         else{fb[o]=0xff000000|(B<<16)|(G<<8)|R;zb[o]=iz;}
       }
+    }
+  }
+  // The loop of tri() for its most frequent case, n pixels at o: a texture with power-of-two sides times the light, no haze. Same arithmetic, without the tests per pixel.
+  litTextureSpan(o,n,m,iz,uw,vw,r,g,b,grad){
+    const fb=this.fb,zb=this.zb,{w:tw,h:th,d:td}=m.tex,uMask=tw-1,vMask=th-1,fr=m.r===undefined?1:m.r,fg=m.g===undefined?1:m.g,fbl=m.b===undefined?1:m.b;
+    const diz=grad[0],duw=grad[3],dvw=grad[6],dr=grad[9],dg=grad[12],db=grad[15];
+    while(n>0){
+      const w0=1/iz,w1=1/(iz+16*diz),U0=Math.trunc(uw*w0*tw*65536),V0=Math.trunc(vw*w0*th*65536),du=Math.trunc((uw+16*duw)*w1*tw*65536)-U0,dv=Math.trunc((vw+16*dvw)*w1*th*65536)-V0;
+      for(let j=0,e=Math.min(n,16);j<e;j++,o++){
+        if(iz>zb[o]){
+          const px=td[(Math.floor((V0*16+j*dv)*9.5367431640625e-7)&vMask)*tw+(Math.floor((U0*16+j*du)*9.5367431640625e-7)&uMask)];
+          const R=(((px&255)*fr|0)*((r>0?r*64:0)|0))>>6,G=(((px>>8&255)*fg|0)*((g>0?g*64:0)|0))>>6,B=(((px>>16&255)*fbl|0)*((b>0?b*64:0)|0))>>6;
+          fb[o]=0xff000000|((B>255?255:B)<<16)|((G>255?255:G)<<8)|(R>255?255:R);zb[o]=iz;
+        }
+        iz+=diz;uw+=duw;vw+=dvw;r+=dr;g+=dg;b+=db;
+      }
+      n-=16;
     }
   }
   // additive/alpha sprite, centred, size in pixels, z-tested against zb (iz=1/depth)
