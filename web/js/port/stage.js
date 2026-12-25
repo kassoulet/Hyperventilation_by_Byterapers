@@ -1,7 +1,7 @@
 // stage.js - one 3DS scene of the demo drawn as the original does (0x31148, 0x2ae88, 0x31180): the exact chain scene3d.js -> geometry.js -> raster3d.js -> flares.js, copied into the player's picture.
 import {W,VY,VH} from '../engine.js';
 import {div,mul,sub} from './fp.js';
-import {Raster3D} from './raster3d.js';
+import {Raster3D,hazeTable} from './raster3d.js';
 import {Engine3D} from './geometry.js';
 import {OriginalScene} from './scene3d.js';
 import {drawFlares} from './flares.js';
@@ -14,17 +14,17 @@ function texture(im){
   return {rgb,uMask:im.w-1,vMask:im.h-1,w:sub(im.w,0.2),h:sub(im.h,0.2)};}
 export class Stage{
   // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code;
-  //   uncleared: see render()}
+  //   uncleared: see render(); haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
   constructor(sc,images,look){
     const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
-    this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.images=images;
+    this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.haze=look.haze?hazeTable(...look.haze):null;this.images=images;
     for(const [start,set] of Object.entries(look.lights||{}))for(const L of this.scene.lights)if(L.name.startsWith(start))Object.assign(L,set);}
   material(m,load){return {type:m.map?TEXTURED:ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env:load(m.refl)};}
   // frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
   render(R,cameraName,frame,previous,between,zoom){
     const {scene,look}=this,camera=scene.camera(cameraName,frame,zoom),per=div(1,camera.far);
     engine.lens={scale:160,aspect:0.625,cx:159.5,cy:99.5,depthScale:div(4128768,camera.far),bucketScale:mul(per,4999)};
-    raster.clear();engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
+    raster.clear();raster.haze=this.haze;engine.haze=this.look.haze;engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
     scene.draw(engine,frame,previous);engine.finish();
     // This callback does not clear the picture first: a pixel no polygon covers keeps what the buffer held, the picture of two frames ago (two buffers). R.holes counts them, R.under is that picture.
     if(look.uncleared)for(let i=0;i<W*VH;i++)if(raster.zb[i]===0xffff){R.holes++;if(R.under){const p=R.under[i];raster.fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}}

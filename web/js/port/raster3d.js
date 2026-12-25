@@ -2,6 +2,7 @@
 // perspective (0x5a0f8, inner loop 0x5a574: exact every 16 pixels, linear in between) above that. Setup 0x42d48/0x431a4, gradients 0x530a2/0x53182/0x53205/0x53241, edges 0x6124c/0x61698/0x61b78.
 // Screen positions, colours and depth are 16.16 integers stepped along edges and spans; every float operation is rounded as the original's x87 does (fp.js).
 import {add,sub,mul,div} from './fp.js';
+import {chop} from './clock.js';
 const FIX=65536,SUBPIX=1/65536,SPAN=16,BIG=30<<16;
 const toInt=v=>Math.abs(v)<2**31?Math.trunc(v):-(2**31);                       // fistp: a value that does not fit becomes 0x80000000 (extrapolated span ends)
 const ceilFix=v=>(v+0xffff)&0xffff0000;                                     // 16.16 -> next whole pixel, still 16.16
@@ -10,9 +11,15 @@ const SHADE=Uint8Array.from({length:64*256},(_,i)=>(i>>8)*(i&255)>>6);
 export class VertexPool{
   constructor(n){const f=()=>new Float32Array(n);this.x=f();this.y=f();this.z=f();this.sx=f();this.sy=f();this.iz=f();this.r=f();this.g=f();this.b=f();this.depth=f();this.clip=new Uint8Array(n);this.state=new Uint8Array(n);}
 }
+// Haze (0x2a714): for red, green and blue 64 rows of 256, value v drawn towards the haze colour by a share that grows with the depth from `near` to `far` (row = top 6 bits of the depth).
+export function hazeTable(colour,near,far){
+  const T=new Uint8Array(3*64*256),step=Math.fround(1/63),from=chop(near),range=sub(chop(far),from);
+  for(let c=0;c<3;c++)for(let row=0;row<64;row++){const share=add(mul(mul(row,range),step),from);
+    for(let v=0;v<256;v++)T[c*0x4000+row*256+v]=Math.trunc(add(mul(sub(colour>>(16-8*c)&255,v),share),v));}
+  return T;}
 export class Raster3D{
   // shade: 64 light rows of 256, colour*row>>6 (0x149a18); the picture is 0xRRGGBB in a Uint32Array of width*height
-  constructor(width,height){this.w=width;this.h=height;this.shade=SHADE;this.fb=new Uint32Array(width*height);this.zb=new Uint16Array(width*height);
+  constructor(width,height){this.w=width;this.h=height;this.shade=SHADE;this.haze=null;this.fb=new Uint32Array(width*height);this.zb=new Uint16Array(width*height);
     this.px=new Int32Array(3);this.py=new Int32Array(3);this.u=new Float32Array(3);this.v=new Float32Array(3);this.vert=new Int32Array(3);
     this.right={i:0,x:0,dx:0,rows:0};this.left={i:0,x:0,dx:0,rows:0,u:0,du:0,v:0,dv:0,iz:0,diz:0,r:0,dr:0,g:0,dg:0,b:0,db:0,z:0,dz:0};}
   clear(){this.fb.fill(0);this.zb.fill(0xffff);}
@@ -75,12 +82,14 @@ export class Raster3D{
   // n pixels at o with texture position u,v (16.16) and steps du,dv. Continues this.r/g/b/z; blue is only remembered at the last pixel that passed the depth test, as the
   // original keeps it in a register that is saved when a pixel is drawn (0x5a59b) and reloaded for the next 16 pixels (0x5a422).
   pixels(o,n,u,v,du,dv,tex){
-    const {fb,zb,shade,lit,dr,dg,db,dz}=this,{data,pal,rgb,uMask,vMask}=tex;let {r,g,b,z}=this,saved=b;
+    const {fb,zb,shade,haze,lit,dr,dg,db,dz}=this,{data,pal,rgb,uMask,vMask}=tex;let {r,g,b,z}=this,saved=b;
     for(;n>0;n--,o++){
       const depth=(z>>>6)&0xffff;
       if(depth<zb[o]){
         saved=b;const at=((v>>>16)&vMask)*256+((u>>>16)&uMask),texel=rgb?rgb[at]:pal[data[at]];zb[o]=depth;
         if(!lit)fb[o]=texel;
+        else if(haze){const row=depth>>2&0x3f00;                                                    // 0x5b10a, 0x5b212
+          fb[o]=haze[row|shade[(r>>8&0xff00)|(texel>>16&255)]]<<16|haze[0x4000|row|shade[(g>>8&0xff00)|(texel>>8&255)]]<<8|haze[0x8000|row|shade[(b>>8&0xff00)|(texel&255)]];}
         else fb[o]=shade[(r>>8&0xff00)|(texel>>16&255)]<<16|shade[(g>>8&0xff00)|(texel>>8&255)]<<8|shade[(b>>8&0xff00)|(texel&255)];
       }
       r=(r+dr)|0;g=(g+dg)|0;b=(b+db)|0;z=(z+dz)|0;u=(u+du)|0;v=(v+dv)|0;

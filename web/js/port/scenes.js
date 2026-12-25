@@ -17,12 +17,15 @@ function hallu(d,R,tick,previous){
   const zoom=fovFactor(d.script.events,tick+halluFrom,K);
   const S=stage(d,'hallu',{fog:1,lights:{[SPARK_LIGHT]:{mult:5,flare:4}}});
   S.render(R,'Camera01',halluFrame(tick),previous===null?null:halluFrame(previous),engine=>{for(const e of sparks(d,S.scene))drawParticles(engine,e,Math.floor(tick/K),d.tex.particle);},zoom);}
+// The room (callback 0x1f040): 3DS frame as in the hallu room, purple haze
+function room(d,R,tick){stage(d,'0room3',{fog:0,uncleared:true,haze:[0x612b44,0.1,1]}).render(R,'Camera01',halluFrame(tick),tick>K?halluFrame(tick-K):null);}
 export const EXACT=[
   {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
   {name:'hallu',start:HALLU.start,end:HALLU.end,render(d,R,tick){hallu(d,R,tick,tick>K?tick-K:null);}},
   {name:'hallu2',start:HALLU.again,end:HALLU.last,render(d,R,tick){hallu(d,R,tick+halluAgain,tick>K?tick+halluAgain-K:halluLast);}},
   {name:'piikit',start:SPIKES.start,end:SPIKES.end,feedback:true,render(d,R,tick){spikes(d,R,'Camera01',tick,tick>K?tick-K:null);}},
   {name:'piikit2',start:SPIKES.again,end:100.58824,feedback:true,render(d,R,tick){spikes(d,R,'Camera03',tick+spikesAgain,tick>K?tick+spikesAgain-K:spikesLast);}},
+  {name:'room',start:44.11765,end:58.01471,render:room},                                                  // also behind the portrait photo
   {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
   {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,Math.ceil(tick/7));}},       // 0x20bc4
   {name:'swirl 1',start:128.49675,end:132.74307,render(d,R,tick){swirl1(d,R,tick);}},                   // 0x254a8 (the grid is exact, the morph.3ds object on it is not)
