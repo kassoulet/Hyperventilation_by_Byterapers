@@ -17,8 +17,10 @@ export class Raster3D{
     this.right={i:0,x:0,dx:0,rows:0};this.left={i:0,x:0,dx:0,rows:0,u:0,du:0,v:0,dv:0,iz:0,diz:0,r:0,dr:0,g:0,dg:0,b:0,db:0,z:0,dz:0};}
   clear(){this.fb.fill(0);this.zb.fill(0xffff);}
   // P: vertex pool; v0..v2: vertex numbers; uv: [u0,v0,u1,v1,u2,v2] at offset o; back: the face is seen from behind (corner order reversed, 0x42fdd)
+  // lit: gouraud light times texel; otherwise the texel alone (0x5b89c, 0x5bdf7)
   // tex: {data (rows of 256 bytes) + pal (256 * 0xRRGGBB), or rgb (rows of 256 * 0xRRGGBB, inner loops 0x5abab/0x5a65c), uMask, vMask, w, h}
-  triangle(P,v0,v1,v2,uv,o,back,tex){
+  triangle(P,v0,v1,v2,uv,o,back,tex,lit=true){
+    this.lit=lit;
     const V=this.vert,{px,py,u,v}=this;V[0]=back?v2:v0;V[1]=v1;V[2]=back?v0:v2;
     for(let k=0;k<3;k++){px[k]=Math.trunc(mul(P.sx[V[k]],FIX));py[k]=Math.trunc(mul(P.sy[V[k]],FIX));}
     const a=V[0],b=V[1],c=V[2],bcy=sub(P.sy[b],P.sy[c]),acy=sub(P.sy[a],P.sy[c]);
@@ -73,12 +75,13 @@ export class Raster3D{
   // n pixels at o with texture position u,v (16.16) and steps du,dv. Continues this.r/g/b/z; blue is only remembered at the last pixel that passed the depth test, as the
   // original keeps it in a register that is saved when a pixel is drawn (0x5a59b) and reloaded for the next 16 pixels (0x5a422).
   pixels(o,n,u,v,du,dv,tex){
-    const {fb,zb,shade,dr,dg,db,dz}=this,{data,pal,rgb,uMask,vMask}=tex;let {r,g,b,z}=this,saved=b;
+    const {fb,zb,shade,lit,dr,dg,db,dz}=this,{data,pal,rgb,uMask,vMask}=tex;let {r,g,b,z}=this,saved=b;
     for(;n>0;n--,o++){
       const depth=(z>>>6)&0xffff;
       if(depth<zb[o]){
         saved=b;const at=((v>>>16)&vMask)*256+((u>>>16)&uMask),texel=rgb?rgb[at]:pal[data[at]];zb[o]=depth;
-        fb[o]=shade[(r>>8&0xff00)|(texel>>16&255)]<<16|shade[(g>>8&0xff00)|(texel>>8&255)]<<8|shade[(b>>8&0xff00)|(texel&255)];
+        if(!lit)fb[o]=texel;
+        else fb[o]=shade[(r>>8&0xff00)|(texel>>16&255)]<<16|shade[(g>>8&0xff00)|(texel>>8&255)]<<8|shade[(b>>8&0xff00)|(texel&255)];
       }
       r=(r+dr)|0;g=(g+dg)|0;b=(b+db)|0;z=(z+dz)|0;u=(u+du)|0;v=(v+dv)|0;
     }

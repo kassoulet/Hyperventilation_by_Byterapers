@@ -18,6 +18,7 @@ function hallu(d,R,tick,previous){
   const S=stage(d,'hallu',{fog:1,lights:{[SPARK_LIGHT]:{mult:5,flare:4}}});
   S.render(R,'Camera01',halluFrame(tick),previous===null?null:halluFrame(previous),engine=>{for(const e of sparks(d,S.scene))drawParticles(engine,e,Math.floor(tick/K),d.tex.particle);},zoom);}
 export const EXACT=[
+  {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
   {name:'hallu',start:HALLU.start,end:HALLU.end,render(d,R,tick){hallu(d,R,tick,tick>K?tick-K:null);}},
   {name:'hallu2',start:HALLU.again,end:HALLU.last,render(d,R,tick){hallu(d,R,tick+halluAgain,tick>K?tick+halluAgain-K:halluLast);}},
   {name:'piikit',start:SPIKES.start,end:SPIKES.end,feedback:true,render(d,R,tick){spikes(d,R,'Camera01',tick,tick>K?tick-K:null);}},
@@ -31,4 +32,5 @@ export const EXACT=[
 ];
 // scene drawing the frame of tick T and the scene tick counter 0x10eb9c (reset by the installing record), or null
 export function exactSceneAt(events,T,K){
+  if(T<=eventFrame(0,K))return {render(){},local:0};                                            // no scene installed yet: black
   for(const S of EXACT){const from=eventFrame(S.start,K);if(T>from&&T<=eventFrame(S.end,K))return {render:S.render,feedback:S.feedback,local:T-from};}return null;}

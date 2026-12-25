@@ -2,6 +2,7 @@
 // Framebuffer pixels are 0xffBBGGRR; the demo's viewport is the 320x200 area starting at row VY.
 import {W,VY,VH} from '../engine.js';
 import {eventFrame,layerAt,photoAlpha,faderAlpha,chop} from './clock.js';
+import {add,mul} from './fp.js';
 const sat=v=>v>255?255:v,floor0=v=>v<0?0:v;
 const STAMP=1,LIGHT=2;  // sprite kinds: 1 opaque with a transparent colour, 2 added to (or subtracted from) the picture
 const GREY=4,SUBTRACT=8;  // blitter flags (+0x18 of the sprite record); GREY: the 8-bit texel is the brightness itself, no palette (blue channel of the PNG)
@@ -56,7 +57,7 @@ export function drawLayer(fb,script,tex,T,K,jitter){
     const rec=script.table[n.id],im=tex[rec.img.replace(/\.png$/i,'')];if(!im)continue;
     if(n.mode!=='show'||rec.kind>=0x10000){blendPhoto(fb,im.d,photoAlpha(n,rec.alpha));continue;}
     let x=centre(rec.x,im.w,W),y=centre(rec.y,im.h,VH),a=rec.alpha;
-    if(rec.range){const j=jitter(n.id);if(j){x=j.x;y=j.y;a=chop(chop(0.9+0.2*j.flicker/256)*a);}}
+    if(rec.range){const j=jitter(n.id);if(j){x=j.x;y=j.y;a=mul(add(mul(j.flicker/256,0.2),0.9),a);}}   // 0x22d35, every step rounded down to 24 bits
     drawSprite(fb,im,x,y,rec.kind,rec.flags,a);
   }
   const f=faderAlpha(fader);if(f)blendColour(fb,f.col,f.a);

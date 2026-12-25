@@ -32,7 +32,7 @@ export class Engine3D{
   // lens: the constants of the projection {scale,cx,cy,aspect,depthScale,bucketScale}
   constructor(raster,lens){
     this.raster=raster;this.lens=lens;this.P=new VertexPool(MAXVERT);this.envU=new Float32Array(MAXVERT);this.envV=new Float32Array(MAXVERT);
-    this.pv=new Int32Array(MAXPOLY*3);this.puv=new Float32Array(MAXPOLY*6);this.pback=new Uint8Array(MAXPOLY);this.ptex=new Array(MAXPOLY).fill(null);this.next=new Int32Array(MAXPOLY);
+    this.pv=new Int32Array(MAXPOLY*3);this.puv=new Float32Array(MAXPOLY*6);this.pback=new Uint8Array(MAXPOLY);this.plit=new Uint8Array(MAXPOLY);this.ptex=new Array(MAXPOLY).fill(null);this.next=new Int32Array(MAXPOLY);
     this.bucket=new Int32Array(BUCKETS);this.m=new Float32Array(12);this.objectView=new Float32Array(12);this.toObject=new Float32Array(12);
     this.inV=[];this.inUV=[];this.outV=[];this.outUV=[];
   }
@@ -132,12 +132,12 @@ export class Engine3D{
   // Into the depth bucket of the nearest corner, last in first out (0x2aff8)
   emit(v0,v1,v2,uv,o,mat,back){
     const z=this.P.z,k=this.lens.bucketScale,d=Math.min(Math.trunc(mul(z[v0],k)),Math.trunc(mul(z[v1],k)),Math.trunc(mul(z[v2],k)));if(d<=0||d>=BUCKETS)return;
-    const i=this.np++;this.pv[i*3]=v0;this.pv[i*3+1]=v1;this.pv[i*3+2]=v2;this.pback[i]=back;this.next[i]=this.bucket[d];this.bucket[d]=i;
+    const i=this.np++;this.pv[i*3]=v0;this.pv[i*3+1]=v1;this.pv[i*3+2]=v2;this.pback[i]=back;this.plit[i]=mat.shade&2;this.next[i]=this.bucket[d];this.bucket[d]=i;
     if((mat.type&7)===4){this.ptex[i]=mat.env;for(let c=0;c<3;c++){const v=this.pv[i*3+c];this.puv[i*6+c*2]=this.envU[v];this.puv[i*6+c*2+1]=this.envV[v];}}
     else{this.ptex[i]=mat.tex;for(let c=0;c<6;c++)this.puv[i*6+c]=uv[o+c];}
   }
   finish(){                                                                   // draw nearest first (0x2af7f)
     const {pv,puv,raster,P}=this;
-    for(let d=0;d<BUCKETS;d++)for(let i=this.bucket[d];i>=0;i=this.next[i])raster.triangle(P,pv[i*3],pv[i*3+1],pv[i*3+2],puv,i*6,this.pback[i],this.ptex[i]);
+    for(let d=0;d<BUCKETS;d++)for(let i=this.bucket[d];i>=0;i=this.next[i])raster.triangle(P,pv[i*3],pv[i*3+1],pv[i*3+2],puv,i*6,this.pback[i],this.ptex[i],this.plit[i]!==0);
   }
 }

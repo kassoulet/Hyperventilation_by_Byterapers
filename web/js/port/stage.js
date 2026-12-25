@@ -6,25 +6,28 @@ import {Engine3D} from './geometry.js';
 import {OriginalScene} from './scene3d.js';
 import {drawFlares} from './flares.js';
 import {chop} from './clock.js';
-const TEXTURED=1,ENV_ONLY=0x44,GOURAUD=3,UNLIT=0;
+const TEXTURED=1,ENV_ONLY=0x44,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
 const raster=new Raster3D(W,VH),engine=new Engine3D(raster,null);                    // shared: only one scene is on screen
 // player texture (0xffBBGGRR, power of two) -> rows of 256 texels 0xRRGGBB; the coordinate scale is 0.2 texels short of the size
 function texture(im){
   const rgb=new Uint32Array(65536);for(let y=0;y<im.h;y++)for(let x=0;x<im.w;x++){const p=im.d[y*im.w+x];rgb[y*256+x]=(p&255)<<16|(p&0xff00)|(p>>16&255);}
   return {rgb,uMask:im.w-1,vMask:im.h-1,w:sub(im.w,0.2),h:sub(im.h,0.2)};}
 export class Stage{
-  // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code}
+  // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code;
+  //   uncleared: see render()}
   constructor(sc,images,look){
     const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
     this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.images=images;
     for(const [start,set] of Object.entries(look.lights||{}))for(const L of this.scene.lights)if(L.name.startsWith(start))Object.assign(L,set);}
-  material(m,load){return {type:m.map?TEXTURED:ENV_ONLY,shade:m.shading===1?UNLIT:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env:load(m.refl)};}
+  material(m,load){return {type:m.map?TEXTURED:ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env:load(m.refl)};}
   // frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
   render(R,cameraName,frame,previous,between,zoom){
     const {scene,look}=this,camera=scene.camera(cameraName,frame,zoom),per=div(1,camera.far);
     engine.lens={scale:160,aspect:0.625,cx:159.5,cy:99.5,depthScale:div(4128768,camera.far),bucketScale:mul(per,4999)};
     raster.clear();engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
     scene.draw(engine,frame,previous);engine.finish();
+    // This callback does not clear the picture first: a pixel no polygon covers keeps what the buffer held, the picture of two frames ago (two buffers). R.holes counts them, R.under is that picture.
+    if(look.uncleared)for(let i=0;i<W*VH;i++)if(raster.zb[i]===0xffff){R.holes++;if(R.under){const p=R.under[i];raster.fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}}
     if(between)between(engine);
     drawFlares(engine,scene.flaresAt(frame),this.images);
     for(let i=0,o=VY*W;i<W*VH;i++,o++){const p=raster.fb[i];R.fb[o]=(p&0xff00ff00)|(p&255)<<16|(p>>16&255);}

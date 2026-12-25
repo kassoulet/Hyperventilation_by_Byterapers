@@ -13,9 +13,9 @@ const str=a=>{let s='';while(u8[a])s+=String.fromCharCode(u8[a++]);return s;};
 let on=false,order=[],static_=false,cur=null;const names=()=>Object.keys(S.meshes);
 const cmp=(what,got,want)=>{let bad=0,w=0,f='';for(let i=0;i<want.length;i++)if(got[i]!==want[i]&&!(got[i]===0&&want[i]===0)){bad++;if(!f)f=`[${i}] ${got[i]} / ${want[i]}`;w=Math.max(w,Math.abs(got[i]-want[i]));}return bad?` ${what}: ${bad}/${want.length} max ${w.toExponential(2)} ${f};`:'';};
 const T={push(a,eax,edx,ebx){if(!on)return;if(a===0x440a4&&edx===0x21d6d0){const o=ebx-0x98,cam=I(0x21d730),s=I(o+0x8c);order.push(o);
-  if(!cur){cur=s;const frame=I(s+0xe4),far=F(I(0x1498c4)+0xa8),c=S.camera(process.argv[4],frame,1.5,far);T.frame=frame;
+  if(!cur){cur=s;const frame=I(s+0xe4),far=F(I(0x1498c4)+0xa8),c=S.camera(process.argv[4],frame);T.frame=frame;
    console.log('tick',core.ticks+7,'frame',frame,'far',far,'camera'+(cmp('view',c.view,Fs(cam+0x38,12))+cmp('fx,fy',[c.fx,c.fy],[F(cam+0xbc),F(cam+0xc0)])+cmp('pos',c.pos,Fs(cam+0x98,3))||' exact'));
-   T.pose=[];T.ls=[];S.draw({drawMesh(m,x,l,n){T.pose.push(n);T.ls.push(l);}},frame,frame>8*(process.env.STEP||1)?(process.env.RATE?Math.trunc((Math.ceil(frame/+process.env.RATE)-7)*process.env.RATE):frame-7):null);const L=[];for(let l=I(s+0x9c);l;l=I(l+0x98))L.push(l);const P=T.ls[0];
+   T.pose=[];T.ls=[];S.draw({camera:c,drawMesh(m,x,l,n){T.pose.push(n);T.ls.push(l);}},frame,frame>8*(process.env.STEP||1)?(process.env.RATE?Math.trunc((Math.ceil(frame/+process.env.RATE)-7)*process.env.RATE):frame-7):null);const L=[];for(let l=I(s+0x9c);l;l=I(l+0x98))L.push(l);const P=T.ls[0];
    console.log('ambient'+(cmp('',S.ambient,Fs(s+0xa4,3))||' exact'),'lights',L.length,P.length,L.map((l,i)=>P[i]?cmp(str(I(l+0x74))+' flags'+I(l+0xe4)+' pos',P[i].pos,Fs(l+0xa0,3))+cmp('col',[P[i].r,P[i].g,P[i].b],Fs(l+0xb8,3))+cmp('range',[P[i].outer,P[i].inner2,P[i].outer2,P[i].mult],[F(l+0xcc),F(l+0xd0),F(l+0xd4),F(l+0xe0)]):'').join('')||'exact');}
   const name=str(I(o+0x74)),n=S.meshes[name];if(!n){(T.miss??=new Set).add(name);return;}
   const L=[];for(let l=I(I(o+0x8c)+0x9c);l;l=I(l+0x98))L.push(l);const P=T.ls[order.length-1];let r=L.map((l,i)=>cmp(str(I(l+0x74))+' pos',P[i].pos,Fs(l+0xa0,3))+cmp('range',[P[i].outer,P[i].inner2,P[i].outer2],[F(l+0xcc),F(l+0xd0),F(l+0xd4)])).join('')+cmp('matrix',n.matrix,Fs(o+8,12));

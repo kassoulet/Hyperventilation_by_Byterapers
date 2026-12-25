@@ -95,7 +95,8 @@ export class Demo{
   paint(T,depth){
     const S=exactSceneAt(this.script.events,T,EVENT_GRID);if(!S)return false;
     const before=S.feedback&&depth<FEEDBACK_DEPTH?this.pictureAt(T-EVENT_GRID,depth+1):null;
-    this.t=T/70;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;S.render(this,R,S.local);
+    this.t=T/70;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;R.holes=0;R.under=null;S.render(this,R,S.local);
+    if(R.holes&&!depth){const under=this.pictureAt(T-2*EVENT_GRID,1);this.t=T/70;R.clear(0);R.cam=null;R.under=under;S.render(this,R,S.local);}     // see Stage.render
     if(before)addHalfPicture(R.fb,before);
     this.draw2D(T);this.keep(T,depth);return true;
   }

@@ -95,7 +95,7 @@ function buildMesh(obj,materialOf){                                         // 0
   const F=obj.faces,offset=(n,a)=>dot3(n[1],pos[a*3+1],n[0],pos[a*3],n[2],pos[a*3+2]);
   const flat=[];for(let i=0;i<nf;i++){const a=F[i*3],b=F[i*3+1],c=F[i*3+2],n=cross(edge(a,b),edge(b,c)),l=sqrt(dot3(n[0],n[0],n[1],n[1],n[2],n[2])),u=n.map(v=>div(v,l));flat.push([...u,offset(u,a)]);}
   // faces are reordered into runs of coplanar ones that share one plane
-  const mesh={nv,nf,pos,nrm,faces:new Int32Array(nf*3),uv:new Float32Array(nf*6),plane:new Float32Array(nf*4),coplanar:new Uint8Array(nf),material:[],source:new Int32Array(nf)},used=new Uint8Array(nf);
+  const mesh={nv,nf,pos,nrm,faces:new Int32Array(nf*3),uv:new Float32Array(nf*6),plane:new Float32Array(nf*4),coplanar:new Uint8Array(nf),rest:[0,1,2].flatMap(r=>[rows[r],rows[3+r],rows[6+r]]),material:[],source:new Int32Array(nf)},used=new Uint8Array(nf);
   let out=0;
   const put=i=>{used[i]=1;for(let k=0;k<3;k++){const v=F[i*3+k];mesh.faces[out*3+k]=v;mesh.uv[out*6+k*2]=obj.uv?obj.uv[v*2]:0;mesh.uv[out*6+k*2+1]=obj.uv?-obj.uv[v*2+1]:0;}
     wrapUV(mesh.uv,out*6);wrapUV(mesh.uv,out*6+1);const mat=materialOf(obj.faceMatFull[i]);mesh.material.push(mat);
@@ -132,7 +132,7 @@ export class OriginalScene{
         const o=sc.byName[n.name];if(!o||!o.verts||!o.faces)continue;
         const mesh=buildMesh(o,name=>materialOf(name,n.name));setPivot(mesh,n.pivot);
         let rot=null;if(n.rot){rot=keyed(n.rot,v=>v);rotationKeys(rot);}
-        node={name:n.name,mesh,pos:n.pos&&vectorTrack(n.pos),rot,parent:null,children:[],hidden:!!(n.flags&0x800),matrix:new Float32Array(12)};objects[n.name]=node;}
+        node={name:n.name,mesh,locked:/^lock/.test(n.name),pos:n.pos&&vectorTrack(n.pos),rot,parent:null,children:[],hidden:!!(n.flags&0x800),matrix:new Float32Array(12)};objects[n.name]=node;}
       else if(n.type===LIGHT&&sc.lights[n.name]){
         const o=sc.lights[n.name],pulse=/^flash/i.test(n.name)?(n.name.length>=7?+n.name.slice(5,7):0):-1;
         node={name:n.name,pos:vectorTrack(n.pos),start:swap(o.pos),parent:null,children:[],color:o.color.map(c=>chop(c)),inner:o.inner,outer:o.outer,mult:o.mult,pulse,flare:/^glow|^flash/.test(n.name)?1:/^flare/.test(n.name)?2:0};this.lights.push(node);}
@@ -149,7 +149,8 @@ export class OriginalScene{
     const state=new Map(this.lights.map(L=>[L,this.lightAt(L,previous)])),newest=[...this.lights].reverse();
     const visit=n=>{
       if(!n.mesh)state.set(n,this.lightAt(n,frame));
-      else{if(n.pos)n.matrix.set(evalTrack(n.pos,frame),9);if(n.rot)quatMatrix(evalRotation(n.rot,frame),n.matrix);if(n.parent)n.matrix=matMul(n.parent.matrix,n.matrix);
+      else{if(n.locked){n.matrix.set(n.mesh.rest);n.matrix.set(engine.camera.pos,9);}   // stays around the camera, as it was modelled (0x4a93b)
+        else{if(n.pos)n.matrix.set(evalTrack(n.pos,frame),9);if(n.rot)quatMatrix(evalRotation(n.rot,frame),n.matrix);if(n.parent)n.matrix=matMul(n.parent.matrix,n.matrix);}
         if(!n.hidden)engine.drawMesh(n.mesh,n.matrix,newest.map(L=>state.get(L)),n);}
       n.children.forEach(visit);};
     this.nodes.forEach(visit);
