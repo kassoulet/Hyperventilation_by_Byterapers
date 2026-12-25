@@ -24,8 +24,8 @@ await send('session.new', { capabilities: {} }); await send('session.subscribe',
 const ctx = (await send('browsingContext.getTree')).result.contexts[0].context, nav = u => send('browsingContext.navigate', { context: ctx, url: u, wait: 'complete' });
 const ev = async e => { const r = await send('script.evaluate', { expression: e, target: { context: ctx }, awaitPromise: true, resultOwnership: 'none' }); if (r.result?.type === 'exception') console.log('exception', r.result.exceptionDetails.text); return r.result?.result?.value; };
 const ready = async () => { for (let i = 0; i < 120; i++) { if (await ev('window.demoReady') === true) return true; await sleep(250); } return false; };
-for (const p of ['', 'about.html', 'porting.html', 'writeups/WRITEUP-effects.html', 'writeups/WRITEUP-asm.html']) {
-  await nav(url + p); if (!p) await ready(); await ev("Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode().catch(()=>0)}))");
+for (const p of ['', 'viewer3d.html', 'writeups/WRITEUP-effects.html', 'writeups/WRITEUP-asm.html']) {
+  const http = await fetch(url + p).then(x => x.status).catch(() => 0); check(http === 200, `${p || 'index'}: HTTP ${http}`); await nav(url + p); if (!p) await ready(); await ev("Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode().catch(()=>0)}))");
   const o = JSON.parse(await ev("JSON.stringify({n:document.images.length,broken:[...document.images].filter(i=>!i.naturalWidth).map(i=>i.src),links:[...document.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')).filter(h=>!/^(https?:|#|mailto)/.test(h))})")), bad = [];
   for (const h of new Set(o.links)) { const s = await fetch(new URL(h, url + p)).then(x => x.status).catch(() => 0); if (s !== 200) bad.push(h); }
   check(!o.broken.length && !bad.length, `${p || 'index'}: ${o.n} images, ${o.links.length} local links ${[...o.broken, ...bad].join(' ')}`);
