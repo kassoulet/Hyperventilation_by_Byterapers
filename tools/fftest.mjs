@@ -10,11 +10,17 @@ if (!url) {
     r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r); });
   await new Promise((ok, ko) => { server.on('error', ko); server.listen(HTTP, '127.0.0.1', ok); }); url = `http://127.0.0.1:${HTTP}/`;
 }
+// the tested site again on port 8349, with trouble for the music: /late/ holds the module back until 6 s after its first request, /missing/ answers 404 for it
+const TROUBLE = 8349, LATE = 6000; let asked = 0;
+const proxy = http.createServer(async (q, r) => { const [, mode, file] = /^\/(late|missing)\/(.*)$/.exec(q.url) || []; if (!mode) { r.writeHead(404); r.end(); return; }
+  if (file.endsWith('.xm')) { if (mode === 'missing') { r.writeHead(404); r.end(); return; } asked ||= Date.now(); await sleep(LATE - (Date.now() - asked)); }
+  try { const a = await fetch(url + file), b = Buffer.from(await a.arrayBuffer()); r.writeHead(a.status, { 'content-type': a.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b); } catch { r.writeHead(502); r.end(); } });
+await new Promise((ok, ko) => { proxy.on('error', ko); proxy.listen(TROUBLE, '127.0.0.1', ok); });
 const prof = fs.mkdtempSync(path.join(os.homedir(), 'snap/firefox/common/bhyper-test-'));
 fs.writeFileSync(path.join(prof, 'user.js'), ['media.autoplay.default", 0', 'media.autoplay.blocking_policy", 0', 'browser.shell.checkDefaultBrowser", false'].map(x => `user_pref("${x});\n`).join(''));
 const ff = spawn('firefox', ['--headless', '--no-remote', '--profile', prof, `--remote-debugging-port=${BIDI}`, '--width=1100', '--height=900'], { stdio: 'ignore', detached: true });
-const stop = async code => { try { process.kill(-ff.pid, 'SIGTERM'); } catch {} await sleep(2000); try { process.kill(-ff.pid, 'SIGKILL'); } catch {} await sleep(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); server?.close(); process.exit(code); };
-setTimeout(() => { console.log('FAIL timeout of the whole test'); stop(1); }, 100000).unref();
+const stop = async code => { try { process.kill(-ff.pid, 'SIGTERM'); } catch {} await sleep(2000); try { process.kill(-ff.pid, 'SIGKILL'); } catch {} await sleep(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); server?.close(); proxy.close(); process.exit(code); };
+setTimeout(() => { console.log('FAIL timeout of the whole test'); stop(1); }, 160000).unref();
 let ws; for (let i = 0; i < 100 && !ws; i++) { await sleep(300); try { const w = new WebSocket(`ws://127.0.0.1:${BIDI}/session`); await new Promise((ok, ko) => { w.onopen = ok; w.onerror = ko; }); ws = w; } catch {} }
 if (!ws) { console.log('FAIL could not connect to firefox'); await stop(1); }
 let id = 0, fails = 0; const pend = new Map(), logs = [], check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails++; };
@@ -46,4 +52,20 @@ for (const t of T) {
 }
 check(!bad, `${T.length - bad}/${T.length} seeks: canvas = the frame computed in node`);
 await click('pp'); await seek(116); await sleep(3000); const e = await clock(); check(e >= 118 && e <= 120, `play after a seek to 116 s: clock ${e} s after 3 s`);
+// slow and missing music
+const text = i => ev(`document.getElementById('${i}').textContent`), sound = () => ev('window.music()'), trouble = async mode => { asked = 0; await nav(`http://127.0.0.1:${TROUBLE}/${mode}/`); return ready(); };
+const until = async (f, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await f()) return true; return false; };
+check(await trouble('late') && await sound() === 'none', 'late music: player ready before the module has arrived');
+await click('go'); await sleep(500); check(await text('go') === 'Loading music...' && await clock() === 0 && await text('pp') === 'Pause', 'late music: "Loading music..." shown, clock waits');
+await seek(60); await sleep(300); check(await clock() === 60 && await sound() === 'loading', 'late music: seek to 60 s while loading');
+await click('pp'); await sleep(200); check(await text('pp') === 'Play' && await text('go') !== 'Loading music...', 'late music: second press cancels the start');
+await click('go'); await click('go'); await click('go'); check(await text('pp') === 'Pause', 'late music: three more presses, start wanted again');
+check(await until(async () => await sound() === 'ready', 9000), 'late music: arrived'); await sleep(3000);
+{ const c = await clock(), v = await ev("document.getElementById('go').style.display"); check(c >= 62 && c <= 64 && v === 'none', `late music: starts at the seek, clock ${c} s after 3 s`); }
+await click('pp'); await sleep(200); { const c = await clock(); await sleep(1000); check(await clock() === c, 'late music: pause holds the clock'); }
+await trouble('late'); await click('go'); await sleep(200); await click('go'); check(await until(async () => await sound() === 'ready', 9000), 'cancelled start: music arrives'); await sleep(1500);
+check(await clock() === 0 && await text('pp') === 'Play' && await text('go') !== '', 'cancelled start: nothing plays'); await click('go'); await sleep(3000); { const c = await clock(); check(c >= 2 && c <= 4, `cancelled start: plays when pressed again, clock ${c} s after 3 s`); }
+await trouble('missing'); await seek(30); await click('go'); await sleep(3000); { const c = await clock(); check(c >= 31 && c <= 34 && await sound() === 'failed' && /without sound/.test(await text('note')), `missing music: said so, picture runs from the seek, clock ${c} s after 3 s`); }
+await click('pp'); await sleep(200); { const c = await clock(); await sleep(1000); check(await clock() === c, 'missing music: pause holds the clock'); }
+await seek(188); await click('pp'); check(await until(async () => await text('pp') === 'Play', 6000), 'missing music: stops at the end'); await click('pp'); await sleep(2000); { const c = await clock(); check(c >= 1 && c <= 3, `missing music: Play at the end starts again, clock ${c} s`); }
 check(!logs.length, `console errors: ${logs.length} ${logs.slice(0, 3).join(' | ')}`); console.log(fails ? fails + ' check(s) failed' : 'all checks passed'); await stop(fails ? 1 : 0);
