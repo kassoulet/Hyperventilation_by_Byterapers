@@ -40,3 +40,22 @@ export function faderAlpha(f){
   const q=Math.trunc(chop((f.age>f.dur?1:chop(f.age/f.dur))*255.5)),a=f.mode===FLASH?q:255-q;                  // a = what is left of the picture
   return a===255?null:{col:f.col,a:255-a};
 }
+
+// Row shake (counter +0x20 of the screen object, record 0x1e260): the counter is set to the record's argument and each flip takes the ticks off before using it. Returns the counter
+// and the number of the flip since the record, or null.
+const SHAKE=0x1e260;
+export function shakeAt(events,T,K){
+  for(const e of events){if(e.fn!==SHAKE)continue;const age=T-eventFrame(e.t,K);if(age>0&&age<e.a)return {count:e.a-age,flip:Math.floor((age+K-1)/K)-1};}
+  return null;}
+
+// Beat zoom (counter +0x18, 0x29793): the same kind of counter, set by records 0x1e210 while 0x1e248 is in force (0x1e254 ends that). The flip turns it into a factor for the field of
+// view, 1-(counter/10)^2*0.004, that the next frame's camera uses.
+const KICK=0x1e210,KICKS_ON=0x1e248,KICKS_OFF=0x1e254;
+export function fovFactor(events,T,K){
+  let on=false,count=0;
+  for(const e of events){
+    if(e.fn!==KICK&&e.fn!==KICKS_ON&&e.fn!==KICKS_OFF)continue;const at=eventFrame(e.t,K);if(at>=T-K)break;
+    if(e.fn===KICKS_ON)on=true;else if(e.fn===KICKS_OFF)on=false;else if(on)count=e.a-(T-K-at);
+  }
+  if(count<=0||count>=140)return 1;const x=chop(count*0.1);return chop(1-chop(chop(chop(x*x)*0.005)*0.8));
+}

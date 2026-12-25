@@ -3,6 +3,7 @@
 // Screen positions, colours and depth are 16.16 integers stepped along edges and spans; every float operation is rounded as the original's x87 does (fp.js).
 import {add,sub,mul,div} from './fp.js';
 const FIX=65536,SUBPIX=1/65536,SPAN=16,BIG=30<<16;
+const toInt=v=>Math.abs(v)<2**31?Math.trunc(v):-(2**31);                       // fistp: a value that does not fit becomes 0x80000000 (extrapolated span ends)
 const ceilFix=v=>(v+0xffff)&0xffff0000;                                     // 16.16 -> next whole pixel, still 16.16
 const SHADE=Uint8Array.from({length:64*256},(_,i)=>(i>>8)*(i&255)>>6);
 // Vertex arrays shared with the geometry stage, indexed by vertex number.
@@ -100,10 +101,10 @@ export class Raster3D{
       const x0=ceilFix(L.x),n=(ceilFix(this.right.x)-x0)|0;
       if(n>0){
         const pre=((x0-L.x)|0)*SUBPIX;let u=add(mul(gu,pre),L.u),v=add(mul(gv,pre),L.v),iz=add(mul(gz,pre),L.iz),w=div(1,iz),o=y*this.w+(x0>>16);
-        let u0=Math.trunc(mul(u,w)),v0=Math.trunc(mul(v,w));this.startSpan();
+        let u0=toInt(mul(u,w)),v0=toInt(mul(v,w));this.startSpan();
         for(let left=n>>>16;left>0;left-=SPAN){
-          u=add(u,gu16);v=add(v,gv16);iz=add(iz,gz16);w=div(1,iz);const u1=Math.trunc(mul(u,w)),v1=Math.trunc(mul(v,w));
-          this.pixels(o,Math.min(left,SPAN),u0,v0,(u1-u0)>>4,(v1-v0)>>4,tex);o+=SPAN;u0=u1;v0=v1;
+          u=add(u,gu16);v=add(v,gv16);iz=add(iz,gz16);w=div(1,iz);const u1=toInt(mul(u,w)),v1=toInt(mul(v,w));
+          this.pixels(o,Math.min(left,SPAN),u0,v0,(u1-u0|0)>>4,(v1-v0|0)>>4,tex);o+=SPAN;u0=u1;v0=v1;
         }
       }
       if(--rows===0)return;this.nextRow(P,true);

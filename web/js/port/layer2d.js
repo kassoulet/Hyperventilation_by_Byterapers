@@ -64,6 +64,11 @@ export function drawLayer(fb,script,tex,T,K,jitter){
 // script.json's dump starts 0x10 bytes into the 36-byte records of 0x105dec, so image/x/y sit one record behind kind/alpha/flags/range: put each record back together (43 sprites)
 export function spriteTable(dump){
   const out=[];for(let i=0;i<43;i++){const a=dump[i],b=dump[i+1]||{};out.push({img:a.img,x:a.x,y:a.y,kind:b.kind,alpha:b.alpha,flags:b.flags,range:b.v4});}return out;}
+// Row shake of the flip (0x29858-0x298de): row y of the screen is copied from row y-count/2+rand()%count of the finished picture. state: generator state at that flip (reference run).
+export function shakeRows(fb,count,state){
+  const picture=fb.slice(VY*W,(VY+VH)*W),up=count>>1;
+  for(let y=0;y<VH;y++){state=(Math.imul(state,0x41c64e6d)+0x3039)>>>0;const from=Math.max(0,Math.min(VH-1,y-up+(state>>>16&0x7fff)%count));fb.set(picture.subarray(from*W,(from+1)*W),(VY+y)*W);}
+}
 // White flash of the flip routine (0x296fc): a value set to 255 by the scene change is multiplied by base^ticks before every flip and, while above 2, added to every channel with saturation (0x41daa).
 const FLASHES=[[44.11765,0.96],[72.35294,0.8],[128.49675,0.96]];                                 // song time of the record that starts it, base
 export function flipFlash(fb,T,K){

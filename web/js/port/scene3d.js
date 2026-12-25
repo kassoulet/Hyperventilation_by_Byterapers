@@ -162,13 +162,13 @@ export class OriginalScene{
   pulse(L,frame){const m=(frame+L.pulse)%100;return m>50?0:chop(Math.sin(chop(m*0.06283185307179587)));}
   // the lights as the flare pass sees them, newest first
   flaresAt(frame){return [...this.lights].reverse().filter(L=>L.flare).map(L=>({pos:evalTrack(L.pos,frame),r:L.color[0],g:L.color[1],b:L.color[2],flare:L.flare,glow:L.inner,mult:L.mult,pulse:L.pulse>=0?this.pulse(L,frame):1}));}
-  camera(name,frame){                                              // 0x32128, 0x30244, 0x322dc, 0x32430
-    const c=this.cameras[name],pos=evalTrack(c.pos,frame),target=evalTrack(c.target,frame),roll=-evalTrack(c.roll,frame)[0],fov=Math.min(evalTrack(c.fov,frame)[0],chop(1.5079644737231008));
+  camera(name,frame,zoom=1){                                              // 0x32128, 0x30244, 0x322dc, 0x32430
+    const c=this.cameras[name],pos=evalTrack(c.pos,frame),target=evalTrack(c.target,frame),roll=-evalTrack(c.roll,frame)[0],fov=Math.min(evalTrack(c.fov,frame)[0],MAX_FOV);
     let [x,y,z]=[0,1,2].map(k=>sub(target[k],pos[k]));const k=div(1,sqrt(dot3(x,x,y,y,z,z)));x=mul(x,k);y=mul(y,k);z=mul(z,k);
     const h=div(1,sqrt(add(mul(x,x),mul(z,z)))),a=mul(x,h),b=mul(z,h),m=[b,0,-a,-mul(a,y),add(mul(a,x),mul(b,z)),mul(-b,y),x,y,z],cos=chop(Math.cos(roll)),sin=Math.sin(roll),view=new Float32Array(12);
     for(let i=0;i<3;i++){view[i]=add(mul(m[i],cos),chop(m[3+i]*sin));view[3+i]=add(mul(m[3+i],cos),chop(-m[i]*sin));view[6+i]=m[6+i];}
     for(let r=0;r<3;r++)view[9+r]=-dot3(view[r*3],pos[0],view[r*3+1],pos[1],view[r*3+2],pos[2]);
-    const fx=chop(1/Math.tan(mul(fov,0.5)));return {view,fx,fy:mul(fx,ASPECT),near:NEAR,far:c.far,pos};
+    const fx=chop(1/Math.tan(mul(mul(zoom,fov),0.5)));return {view,fx,fy:mul(fx,ASPECT),near:NEAR,far:c.far,pos};
   }
 }
-const ASPECT=chop(1.6),NEAR=1.5;
+const ASPECT=chop(1.6),NEAR=1.5,MAX_FOV=1.5079644918441772;   // 86.4 degrees

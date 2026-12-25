@@ -3,8 +3,8 @@ import {parse3DS} from './s3ds.js';
 import {W,H,VY,VH,Tex,Raster,Scene3D,loadTex,drawScene,Camera,norm,rad} from './engine.js';
 import {SCENES,autoMats,setPSeeds} from './scenes.js';
 import {exactSceneAt} from './port/scenes.js';
-import {EVENT_GRID,chop} from './port/clock.js';
-import {drawLayer,addHalfPicture,flipFlash,spriteTable} from './port/layer2d.js';
+import {EVENT_GRID,chop,shakeAt} from './port/clock.js';
+import {drawLayer,shakeRows,addHalfPicture,flipFlash,spriteTable} from './port/layer2d.js';
 const XL=0;const FBDEPTH=3;
 const FLIPS=new Map([['lava tunnel',7],['room',7],['portrait',7],['hallu',0],['hallu2',0],['piikit',0],['piikit2',0],['space',0],['blob',7],['photos',0],['balls',7],['tv',7]]);   // scene -> lag (ticks) its clock formula assumes   // scenes whose reference frames show the 21-tick flip lag (checked on 32.5/37.5/42.5 s in the emulator; the other scenes' clocks were fitted with the constant 7-tick lag)
 const KICK=[10.137,7.802,5.77,4.044,2.624,1.509,0.703,0.199,0.005];   // degrees, see Demo.kickK
@@ -26,7 +26,8 @@ export class Demo{
     this.isoballs=await (await fetch(base+'isoballs.json')).json();
     this.mc=await (await fetch(base+'mc.json')).json();   // marching-cubes triangle table of the original (0x109120)
     this.lanim=await (await fetch(base+'lightanim.json')).json();   // animated light ranges sampled from the original
-    setPSeeds(await (await fetch(base+'pseeds.json')).json(),await (await fetch(base+'pseeds_flesh.json')).json(),await (await fetch(base+'pseeds_tv.json')).json());
+    this.pseeds=await (await fetch(base+'pseeds.json')).json();   // random generator state at every particle emitter call of the reference run
+    setPSeeds(this.pseeds,await (await fetch(base+'pseeds_flesh.json')).json(),await (await fetch(base+'pseeds_tv.json')).json());
     this.jit=new Map((await (await fetch(base+'jitter.json')).json()).map(r=>[r[0]*64+r[1],r]));   // per call (tick/7) and sprite slot: centre (x,y) and rand()%256 of the timed-effect updater 0x22c46-0x22dc3 (jitter rand()%range-range/2 on x and y, alpha flicker 0.9+0.2*r/256), from the emulator
     this.blur=await (await fetch(base+'blur.json')).json();   // radius of the horizontal box blur the original's flip routine applies on the beat (0x43d00), per call
     this.lrec=await (await fetch(base+'lights.json')).json();   // the lighter's light list (colour, position, inner^2, outer^2, multiplier) per frame, from the emulator
@@ -86,7 +87,9 @@ export class Demo{
   renderExact(t){
     const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=21*Math.floor(T/21);   // test mode shows page 0 of the original's three pages, drawn on every third frame
     if(!this.paint(T,0))return false;
-    const fb=this.R.fb;for(let i=0;i<fb.length;i++)this.u32[i]=fb[i]|0xff000000;this.ctx.putImageData(this.img,0,0);return true;
+    const fb=this.R.fb,shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake.count,this.pseeds.shake[shake.flip]);
+    for(let i=0;i<fb.length;i++)fb[i]|=0xff000000;   // the scenes use the top byte (see addHalfPicture)
+    this.u32.set(fb);this.ctx.putImageData(this.img,0,0);return true;
   }
   // The finished picture of tick T for the scenes ported exactly; false for the others. A scene with 'feedback' adds the picture of the frame before (7 ticks), at half size and brightness.
   paint(T,depth){
@@ -94,11 +97,15 @@ export class Demo{
     const before=S.feedback&&depth<FEEDBACK_DEPTH?this.pictureAt(T-EVENT_GRID,depth+1):null;
     this.t=T/70;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;S.render(this,R,S.local);
     if(before)addHalfPicture(R.fb,before);
-    this.draw2D(T);this.keep(T);return true;
+    this.draw2D(T);this.keep(T,depth);return true;
   }
-  // viewport pixels of an earlier frame: remembered from playing, or painted now (after a seek)
-  pictureAt(T,depth){if(!this.pictures.has(T)){if(!this.paint(T,depth)){this.renderAt(T/70+1e-6,FBDEPTH);this.keep(T);}}return this.pictures.get(T);}
-  keep(T){const P=this.pictures;P.delete(T);if(P.size>=PICTURES)P.delete(P.keys().next().value);P.set(T,this.R.fb.slice(VY*W,(VY+VH)*W));}
+  // Viewport pixels of an earlier frame: remembered from playing, or painted now (after a seek). A picture painted deep in the chain lacks its own faintest feedback, so it only
+  // serves requests at least as deep.
+  pictureAt(T,depth){
+    const known=this.pictures.get(T);if(known&&known.depth<=depth)return known.pixels;
+    if(!this.paint(T,depth)){this.renderAt(T/70+1e-6,FBDEPTH);this.keep(T,0);}
+    return this.pictures.get(T).pixels;}
+  keep(T,depth){const P=this.pictures;P.delete(T);if(P.size>=PICTURES)P.delete(P.keys().next().value);P.set(T,{depth,pixels:this.R.fb.slice(VY*W,(VY+VH)*W)});}
   // sprites, photos and fader, then the flip's beat blur, at tick T
   draw2D(T){
     drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});

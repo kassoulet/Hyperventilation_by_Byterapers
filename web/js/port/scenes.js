@@ -1,12 +1,25 @@
 // scenes.js - scenes whose background and 2D layer follow the original's code. start/end: song time (s) of the script records that install and replace the callback.
 import {lavaTunnel,swirl1,holeScene,swirl2,force} from '../scenes.js';
-import {eventFrame,EVENT_GRID} from './clock.js';
+import {eventFrame,fovFactor,EVENT_GRID} from './clock.js';
+import {evalTrack} from './scene3d.js';
 import {Stage} from './stage.js';
+import {Emitter,drawParticles,SPARKS,DUST} from './particles.js';
 const K=EVENT_GRID,stages={},stage=(d,file,look)=>stages[file]??=new Stage(d.sc3[file].sc,d.tex,look);
 // Spikes room, piikit2.3ds (callback 0x1f45c): the 3DS frame is the number of ticks since its first installation, also when it comes back at 93.5 s. The previous frame matters for the lights only.
 const SPIKES={start:82.94118,end:86.47059,again:93.52941},spikesFrom=eventFrame(SPIKES.start,K),spikesLast=eventFrame(SPIKES.end,K)-spikesFrom,spikesAgain=eventFrame(SPIKES.again,K)-spikesFrom;
-const spikes=(d,R,camera,frame,previous)=>stage(d,'piikit2',{fog:0.9}).render(R,camera,frame,previous);
+const dust=d=>d.dust??=new Emitter(DUST,d.pseeds.dust,(j,rand)=>{const x=rand()%1000-500;return [x,-1000,rand()%1000-500];});
+const spikes=(d,R,camera,frame,previous)=>stage(d,'piikit2',{fog:0.9}).render(R,camera,frame,previous,engine=>drawParticles(engine,dust(d),Math.floor(frame/K),d.tex.particle));
+// The hallu room (callback 0x1e7d8): 3DS frame = trunc(1.2 * ticks since its first installation), where the constant is a little under 1.2 and a whole product falls to the frame before; also after the break for the spikes room. Three lights carry spark emitters.
+const HALLU={start:72.35294,end:SPIKES.start,again:SPIKES.end,last:SPIKES.again},halluFrom=eventFrame(HALLU.start,K),halluLast=eventFrame(HALLU.end,K)-halluFrom,halluAgain=eventFrame(HALLU.again,K)-halluFrom;
+const halluFrame=tick=>Math.max(0,Math.ceil(tick*6/5)-1),SPARK_LIGHT='particle0';
+function sparks(d,scene){return d.sparks??=[0,1,2].map(e=>{const L=scene.lights.find(l=>l.name===SPARK_LIGHT+e);return new Emitter(SPARKS,d.pseeds.seed[e],j=>[...evalTrack(L.pos,halluFrame(j*K))]);});}
+function hallu(d,R,tick,previous){
+  const zoom=fovFactor(d.script.events,tick+halluFrom,K);
+  const S=stage(d,'hallu',{fog:1,lights:{[SPARK_LIGHT]:{mult:5,flare:4}}});
+  S.render(R,'Camera01',halluFrame(tick),previous===null?null:halluFrame(previous),engine=>{for(const e of sparks(d,S.scene))drawParticles(engine,e,Math.floor(tick/K),d.tex.particle);},zoom);}
 export const EXACT=[
+  {name:'hallu',start:HALLU.start,end:HALLU.end,render(d,R,tick){hallu(d,R,tick,tick>K?tick-K:null);}},
+  {name:'hallu2',start:HALLU.again,end:HALLU.last,render(d,R,tick){hallu(d,R,tick+halluAgain,tick>K?tick+halluAgain-K:halluLast);}},
   {name:'piikit',start:SPIKES.start,end:SPIKES.end,feedback:true,render(d,R,tick){spikes(d,R,'Camera01',tick,tick>K?tick-K:null);}},
   {name:'piikit2',start:SPIKES.again,end:100.58824,feedback:true,render(d,R,tick){spikes(d,R,'Camera03',tick+spikesAgain,tick>K?tick+spikesAgain-K:spikesLast);}},
   {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
