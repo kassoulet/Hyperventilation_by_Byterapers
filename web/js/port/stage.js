@@ -6,7 +6,7 @@ import {Engine3D} from './geometry.js';
 import {OriginalScene} from './scene3d.js';
 import {drawFlares} from './flares.js';
 import {chop} from './clock.js';
-const TEXTURED=1,ENV_ONLY=0x44,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
+const TEXTURED=1,ENV_ONLY=0x44,TEXTURE_AND_ENV=0x45,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
 const raster=new Raster3D(W,VH),engine=new Engine3D(raster,null);                    // shared: only one scene is on screen
 // player texture (0xffBBGGRR, power of two) -> rows of 256 texels 0xRRGGBB; the coordinate scale is 0.2 texels short of the size
 function texture(im){
@@ -19,7 +19,7 @@ export class Stage{
     const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
     this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.haze=look.haze?hazeTable(...look.haze):null;this.images=images;
     for(const [start,set] of Object.entries(look.lights||{}))for(const L of this.scene.lights)if(L.name.startsWith(start))Object.assign(L,set);}
-  material(m,load){return {type:m.map?TEXTURED:ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env:load(m.refl)};}
+  material(m,load){return {type:m.map?(m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env:load(m.refl)};}
   // frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
   render(R,cameraName,frame,previous,between,zoom){
     const {scene,look}=this,camera=scene.camera(cameraName,frame,zoom),per=div(1,camera.far);

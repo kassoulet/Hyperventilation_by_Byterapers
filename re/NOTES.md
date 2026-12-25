@@ -50,3 +50,10 @@ S=~/tmp/claude/bhyper-agent. `node tools/pace.mjs [URL]` measures the gaps betwe
 **Check**: md5 of the picture before and after (`hashes.mjs`): normal mode 1860 frames at 7-tick steps + 11358 at 60 Hz + 500 random seeks, test mode 1860 + 150, 0 differing.
 Node, median ms per frame at 60 Hz steps, before -> after: piikit2 69 -> 5, tv 24 -> 19, room 14 -> 12. First picture after a seek into piikit2 543 -> 59 ms.
 **tv** still draws four pictures per frame (three nested earlier ones, at continuous times, so nothing can be kept).
+
+# Session 2026-12-25 (4): blob, material type 0x45
+Mapper: setup 0x43710 -> 0x5e77c (always perspective) -> inner loop 0x5ec1c. Texture and environment texel averaged (`&0xfefefe`, `>>1`), unlit, no bump (0x5e77c does not read a bump table; the flesh mapper 0x5f5b6 does). Port: `fillBlended` in raster3d.js, polygon type `BLENDED` in geometry.js.
+`enginetest.mjs` at ticks 4200, 4900 (blob), 7350 (metaballs), 9100 (swirl object): 0 differing pixels and depths with the original's polygon list. The 540 metaball polygons "differ" only in vertex colours the mapper never reads.
+Scene: 3DS frame = tick + 100, backdrop keltanai, FOV factor. Its object is removed (record 0x24c60, 72.298 s) one frame before the hallu room is installed: no drawing in that frame, the flip shows the buffer of two frames before (`emptyLast`).
+Beat blur: a burst started one frame early where T/70 rounded down (69.9 s; `rec-t>=0.1` on floats), fixed; that also touched one metaball frame.
+Result: blob 144/144 (was 1/144, 6.610); normal 1359/1858, mean 2.479; test mode 1354/1858, 1.285. Mesh building skips far-apart planes early: first blob picture 1281 -> 31 ms in node (built while loading).

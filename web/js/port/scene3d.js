@@ -102,7 +102,8 @@ function buildMesh(obj,materialOf){                                         // 0
     if(mat.faceMap)mesh.uv.set(quadCorners(out,obj.fflags[out]&7),out*6);mesh.source[out]=i;out++;};
   for(let first=0;first<nf;first++){
     if(used[first])continue;const start=out,p=flat[first];put(first);
-    for(let i=0,extra=0;i<nf&&out<nf&&extra<255;i++){if(used[i])continue;const q=flat[i],e=[0,1,2,3].map(k=>sub(q[k],p[k]));
+    for(let i=0,extra=0;i<nf&&out<nf&&extra<255;i++){if(used[i])continue;const q=flat[i];if(Math.abs(q[0]-p[0])>0.0101||Math.abs(q[1]-p[1])>0.0101||Math.abs(q[2]-p[2])>0.0101)continue;   // one difference alone is already over the limit below
+      const e=[0,1,2,3].map(k=>sub(q[k],p[k]));
       if(!(add(mul(e[3],e[3]),dot3(e[0],e[0],e[1],e[1],e[2],e[2]))>chop(1e-4))){put(i);extra++;}}
     for(let i=start;i<out;i++)mesh.coplanar[i]=out-1-i;
     const [a,b,c]=mesh.faces.subarray(start*3),n=cross(edge(a,b),edge(b,c)),k=div(1,sqrt(dot3(n[0],n[0],n[1],n[1],n[2],n[2]))),u=n.map(v=>mul(v,k)),d=offset(u,a);

@@ -279,6 +279,9 @@ shows</a></li>
 <li><a href="#58-what-it-takes-to-make-the-3d-engine-exact"
 id="toc-58-what-it-takes-to-make-the-3d-engine-exact">58. What it takes
 to make the 3D engine exact</a></li>
+<li><a href="#59-two-textures-in-one-pass-0x43710-0x5e77c-0x5ec1c"
+id="toc-59-two-textures-in-one-pass-0x43710-0x5e77c-0x5ec1c">59. Two
+textures in one pass (0x43710, 0x5e77c, 0x5ec1c)</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -1758,5 +1761,25 @@ the sky dome around the viewer.</li>
 the field-of-view factor (0x106a88) for the next frame, so the first
 hallu frame is still zoomed by the scene before it.</li>
 </ul>
+<h2 id="59-two-textures-in-one-pass-0x43710-0x5e77c-0x5ec1c">59. Two
+textures in one pass (0x43710, 0x5e77c, 0x5ec1c)</h2>
+<p>Faces of material type 0x45 (blob, metaballs, the first swirl's
+object) show a texture averaged with an environment picture. Setup
+0x43710 scales both coordinate pairs by 1/z per vertex, the edge walker
+0x61d20 interpolates them together, and 0x5e77c fills the rows, dividing
+once every 16 pixels for all four coordinates. The inner loop 0x5ec1c is
+patched before the first row: the four <code>0x12345678</code>
+placeholders become the two texture and the two palette addresses, two
+more the coordinate masks, and the depth step goes into
+<code>add esi, imm32</code>.</p>
+<pre><code>5ec7b: mov eax,[eax*4+pal1]      ; both texels through their palettes
+5ec82: mov ebx,[ebx*4+pal2]
+5ec89: and eax,0xfefefe          ; drop the low bit of each channel ...
+5ec8e: and ebx,0xfefefe
+5ec94: add ebx,eax               ; ... so that three bytes add in one register without carries between them
+5ec9c: shr ebx,1</code></pre>
+<p>No light table is read: the brightness of these objects comes from
+the environment picture alone. <code>web/js/port/raster3d.js</code>
+<code>fillBlended</code> is the port.</p>
 </body>
 </html>

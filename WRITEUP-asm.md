@@ -565,3 +565,18 @@ Eight scenes drawn by this engine (space, room, portrait, hallu twice, spikes tw
 * **Haze mappers** (0x5b10a paletted, 0x5b212 32-bit): the top 6 bits of the depth select the row of three 16 KB tables, so haze costs one more byte load per channel and no multiplication.
 * **Objects named `lock`** (0x4a93b) skip their tracks and copy the camera position into their matrix, which keeps the sky dome around the viewer.
 * **The beat zoom outlives its scene.** The flip computes the field-of-view factor (0x106a88) for the next frame, so the first hallu frame is still zoomed by the scene before it.
+
+## 59. Two textures in one pass (0x43710, 0x5e77c, 0x5ec1c)
+
+Faces of material type 0x45 (blob, metaballs, the first swirl's object) show a texture averaged with an environment picture. Setup 0x43710 scales both coordinate pairs by 1/z per vertex, the edge walker 0x61d20 interpolates them together, and 0x5e77c fills the rows, dividing once every 16 pixels for all four coordinates. The inner loop 0x5ec1c is patched before the first row: the four `0x12345678` placeholders become the two texture and the two palette addresses, two more the coordinate masks, and the depth step goes into `add esi, imm32`.
+
+```
+5ec7b: mov eax,[eax*4+pal1]      ; both texels through their palettes
+5ec82: mov ebx,[ebx*4+pal2]
+5ec89: and eax,0xfefefe          ; drop the low bit of each channel ...
+5ec8e: and ebx,0xfefefe
+5ec94: add ebx,eax               ; ... so that three bytes add in one register without carries between them
+5ec9c: shr ebx,1
+```
+
+No light table is read: the brightness of these objects comes from the environment picture alone. `web/js/port/raster3d.js` `fillBlended` is the port.

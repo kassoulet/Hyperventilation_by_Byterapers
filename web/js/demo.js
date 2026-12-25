@@ -13,7 +13,7 @@ let FD=0.19;const FD0=()=>window.FD0!==undefined?window.FD0:0.19;const FDTV=0.45
 //   // sprite fades start ~2 frames after the script event (measured: 122.136 event, first alpha step at 122.33)
 const GHOSTS=[[35,10,53,20,3.1],[18,22,53,16,1.9],[52,2,10,24,1.3],[12,50,10,12,0.7],[3,24,27,14,0.34],[33,24,47,32,-0.2],[20,50,10,16,-0.35],[50,3,26,20,-0.9],[5,21,40,28,-1.5],[35,11,20,48,-2.3]];   // r,g,b multiplier, size, position along the axis (0x106b08, stride 0x14)
 // frames of feedback that still show (each halves the light, so eight at most), and pictures remembered while playing
-const FEEDBACK_DEPTH=8,PICTURES=24,WARM_UP=[1,45,73,83.1,93,100,144];
+const FEEDBACK_DEPTH=8,PICTURES=24,WARM_UP=[1,45,60,73,83.1,93,100,144];
 export class Demo{
   constructor(){this.pictures=new Map();this.R=new Raster();this.tex={};this.sc3={};this._m={};this.script=null;this.xm=null;this.t=0;this.cv=document.createElement('canvas');this.cv.width=W;this.cv.height=H;this.ctx=this.cv.getContext('2d');this.img=this.ctx.createImageData(W,H);this.u32=new Uint32Array(this.img.data.buffer);}
   async load(progress){
@@ -103,6 +103,7 @@ export class Demo{
   // The finished picture of tick T for the scenes ported exactly; false for the others. A scene with 'feedback' adds the picture of the frame before (7 ticks), at half size and brightness.
   paint(T,depth){
     const S=exactSceneAt(this.script.events,T,EVENT_GRID);if(!S)return false;
+    if(S.empty){const old=this.pictureAt(T-2*EVENT_GRID,depth);this.t=T/70;this.R.clear(0);this.R.fb.set(old,VY*W);this.keep(T,depth);return true;}
     const before=S.feedback&&depth<FEEDBACK_DEPTH?this.pictureAt(T-EVENT_GRID,depth+1):null;
     this.t=T/70;this.blurT=undefined;const R=this.R;R.clear(0);R.cam=null;R.holes=0;R.under=null;R.rows=S.feedback?rowsSeen[depth]:null;S.render(this,R,S.local);
     if(R.holes&&!depth){const under=this.pictureAt(T-2*EVENT_GRID,1);this.t=T/70;R.clear(0);R.cam=null;R.under=under;S.render(this,R,S.local);}     // see Stage.render
@@ -182,7 +183,7 @@ export class Demo{
   // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the reciprocal of the size is a float rounded toward zero (computed, or from the table 0x16a218 near the borders); the radius is random per call
   applyBlur(t,lag=BLO){t=this.blurT!==undefined?this.blurT:t-lag;
     const B=this.blur;if(!B)return;let lo=0,hi=B.length;while(lo<hi){const m=(lo+hi)>>1;if(B[m][0]<t-1e-4)lo=m+1;else hi=m;}
-    const rec=B[lo];if(!rec||rec[0]-t>=0.1||rec[1]<=0)return;const r=rec[1],fb=this.R.fb,tmp=new Uint32Array(W);
+    const rec=B[lo];if(!rec||rec[0]-t>=0.1-1e-6||rec[1]<=0)return;const r=rec[1],fb=this.R.fb,tmp=new Uint32Array(W);
     for(let y=0;y<VH;y++){const o=(VY+y)*W;
       for(let x=0;x<W;x++){const a=Math.max(0,x-r),b=Math.min(W-1,x+r),n=b-a+1;let sr=0,sg=0,sb=0;for(let k=a;k<=b;k++){const p=fb[o+k];sr+=p&255;sg+=(p>>8)&255;sb+=(p>>16)&255;}
         const w=chop(1/n);tmp[x]=0xff000000|((Math.trunc(chop(sb*w))&255)<<16)|((Math.trunc(chop(sg*w))&255)<<8)|(Math.trunc(chop(sr*w))&255);}

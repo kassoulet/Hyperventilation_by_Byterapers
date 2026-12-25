@@ -19,10 +19,14 @@ function hallu(d,R,tick,previous){
   S.render(R,'Camera01',halluFrame(tick),previous===null?null:halluFrame(previous),engine=>{for(const e of sparks(d,S.scene))drawParticles(engine,e,Math.floor(tick/K),d.tex.particle);},zoom);}
 // The room (callback 0x1f040): 3DS frame as in the hallu room, purple haze
 function room(d,R,tick){stage(d,'0room3',{fog:0,uncleared:true,haze:[0x612b44,0.1,1]}).render(R,'Camera01',halluFrame(tick),tick>K?halluFrame(tick-K):null);}
+// The blob (callback 0x24bac): 3DS frame = scene tick + 100, over a photo, with the beat zoom
+const BLOB_START=58.01471,blobFrom=eventFrame(BLOB_START,K);
+const blob=(d,R,tick)=>stage(d,'dmoykk2',{fog:0,backdrop:'keltanai'}).render(R,'Camera01',tick+100,tick>K?tick+100-K:null,null,fovFactor(d.script.events,tick+blobFrom,K));
 // The balls (callback 0x24f08): the camera follows the music, 12.5 3DS frames per pattern row since row 0x106608. The row is the one
 // playing when the picture is drawn, one frame (7 ticks) before it is shown.
 const BALLS_ROW=2495,ballsFrame=(d,T)=>Math.trunc(12.5*(d.songRow((T-K)/70)-BALLS_ROW));
 const balls=start=>(d,R,tick)=>{const T=eventFrame(start,K)+tick;stage(d,'ball2',{fog:0,backdrop:'raita'}).render(R,'Camera01',ballsFrame(d,T),tick>K?ballsFrame(d,T-K):null);};
+// emptyLast: the scene's object is removed one frame before the next scene is installed; nothing is drawn, so the buffer still has its picture of two frames before
 export const EXACT=[
   {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
   {name:'hallu',start:HALLU.start,end:HALLU.end,render(d,R,tick){hallu(d,R,tick,tick>K?tick-K:null);}},
@@ -30,6 +34,7 @@ export const EXACT=[
   {name:'piikit',start:SPIKES.start,end:SPIKES.end,feedback:true,render(d,R,tick){spikes(d,R,'Camera01',tick,tick>K?tick-K:null);}},
   {name:'piikit2',start:SPIKES.again,end:100.58824,feedback:true,render(d,R,tick){spikes(d,R,'Camera03',tick+spikesAgain,tick>K?tick+spikesAgain-K:spikesLast);}},
   {name:'room',start:44.11765,end:58.01471,render:room},                                                  // also behind the portrait photo
+  {name:'blob',start:BLOB_START,end:HALLU.start,render:blob,emptyLast:true},
   {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
   {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,Math.ceil(tick/7));}},       // 0x20bc4
   {name:'swirl 1',start:128.49675,end:132.74307,render(d,R,tick){swirl1(d,R,tick);}},                   // 0x254a8 (the grid is exact, the morph.3ds object on it is not)
@@ -42,4 +47,4 @@ export const EXACT=[
 // scene drawing the frame of tick T and the scene tick counter 0x10eb9c (reset by the installing record), or null
 export function exactSceneAt(events,T,K){
   if(T<=eventFrame(0,K))return {render(){},local:0};                                            // no scene installed yet: black
-  for(const S of EXACT){const from=eventFrame(S.start,K);if(T>from&&T<=eventFrame(S.end,K))return {render:S.render,feedback:S.feedback,local:T-from};}return null;}
+  for(const S of EXACT){const from=eventFrame(S.start,K),to=eventFrame(S.end,K);if(T>from&&T<=to)return {render:S.render,feedback:S.feedback,empty:S.emptyLast&&T>to-K,local:T-from};}return null;}

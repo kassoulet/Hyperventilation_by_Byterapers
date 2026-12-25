@@ -9,7 +9,7 @@ const ceilFix=v=>(v+0xffff)&0xffff0000;                                     // 1
 const SHADE=Uint8Array.from({length:64*256},(_,i)=>(i>>8)*(i&255)>>6);
 // Vertex arrays shared with the geometry stage, indexed by vertex number.
 export class VertexPool{
-  constructor(n){const f=()=>new Float32Array(n);this.x=f();this.y=f();this.z=f();this.sx=f();this.sy=f();this.iz=f();this.r=f();this.g=f();this.b=f();this.depth=f();this.clip=new Uint8Array(n);this.state=new Uint8Array(n);}
+  constructor(n){const f=()=>new Float32Array(n);this.x=f();this.y=f();this.z=f();this.sx=f();this.sy=f();this.iz=f();this.r=f();this.g=f();this.b=f();this.depth=f();this.envU=f();this.envV=f();this.clip=new Uint8Array(n);this.state=new Uint8Array(n);}
 }
 // Haze (0x2a714): for red, green and blue 64 rows of 256, value v drawn towards the haze colour by a share that grows with the depth from `near` to `far` (row = top 6 bits of the depth).
 export function hazeTable(colour,near,far){
@@ -20,23 +20,25 @@ export function hazeTable(colour,near,far){
 export class Raster3D{
   // shade: 64 light rows of 256, colour*row>>6 (0x149a18); the picture is 0xRRGGBB in a Uint32Array of width*height
   constructor(width,height){this.w=width;this.h=height;this.shade=SHADE;this.haze=null;this.rows=null;this.fb=new Uint32Array(width*height);this.zb=new Uint16Array(width*height);
-    this.px=new Int32Array(3);this.py=new Int32Array(3);this.u=new Float32Array(3);this.v=new Float32Array(3);this.vert=new Int32Array(3);
-    this.right={i:0,x:0,dx:0,rows:0};this.left={i:0,x:0,dx:0,rows:0,u:0,du:0,v:0,dv:0,iz:0,diz:0,r:0,dr:0,g:0,dg:0,b:0,db:0,z:0,dz:0};}
+    this.px=new Int32Array(3);this.py=new Int32Array(3);this.u=new Float32Array(3);this.v=new Float32Array(3);this.vert=new Int32Array(3);this.eu=new Float32Array(3);this.ev=new Float32Array(3);this.env=null;
+    this.right={i:0,x:0,dx:0,rows:0};this.left={i:0,x:0,dx:0,rows:0,u:0,du:0,v:0,dv:0,iz:0,diz:0,r:0,dr:0,g:0,dg:0,b:0,db:0,z:0,dz:0,eu:0,deu:0,ev:0,dev:0};}
   // rows: null, or a flag per row; the colour of the other rows is not needed, only their depth (which hides or shows flares and particles)
   clear(){this.fb.fill(0);this.zb.fill(0xffff);}
   // P: vertex pool; v0..v2: vertex numbers; uv: [u0,v0,u1,v1,u2,v2] at offset o; back: the face is seen from behind (corner order reversed, 0x42fdd)
   // lit: gouraud light times texel; otherwise the texel alone (0x5b89c, 0x5bdf7)
   // tex: {data (rows of 256 bytes) + pal (256 * 0xRRGGBB), or rgb (rows of 256 * 0xRRGGBB, inner loops 0x5abab/0x5a65c), uMask, vMask, w, h}
-  triangle(P,v0,v1,v2,uv,o,back,tex,lit=true){
-    this.lit=lit;
+  // env: null, or a second texture that is averaged with the first, unlit and always in perspective (0x43710, 0x5e77c); its coordinates are given per vertex in P.envU, P.envV
+  triangle(P,v0,v1,v2,uv,o,back,tex,lit=true,env=null){
+    this.lit=lit;this.env=env;
     const V=this.vert,{px,py,u,v}=this;V[0]=back?v2:v0;V[1]=v1;V[2]=back?v0:v2;
     for(let k=0;k<3;k++){px[k]=Math.trunc(mul(P.sx[V[k]],FIX));py[k]=Math.trunc(mul(P.sy[V[k]],FIX));}
     const a=V[0],b=V[1],c=V[2],bcy=sub(P.sy[b],P.sy[c]),acy=sub(P.sy[a],P.sy[c]);
     const det=sub(mul(sub(P.sx[a],P.sx[c]),bcy),mul(sub(P.sx[b],P.sx[c]),acy));if(det===0)return;
     this.bcy=bcy;this.acy=acy;this.invDet=div(1,det);
-    const persp=Math.max(px[0],px[1],px[2])-Math.min(px[0],px[1],px[2])>BIG||Math.max(py[0],py[1],py[2])-Math.min(py[0],py[1],py[2])>BIG;
+    const persp=env!==null||Math.max(px[0],px[1],px[2])-Math.min(px[0],px[1],px[2])>BIG||Math.max(py[0],py[1],py[2])-Math.min(py[0],py[1],py[2])>BIG;
     for(let k=0;k<3;k++){const q=o+(back?2-k:k)*2;u[k]=mul(mul(uv[q],tex.w),FIX);v[k]=mul(mul(uv[q+1],tex.h),FIX);
       if(persp){u[k]=mul(u[k],P.iz[V[k]]);v[k]=mul(v[k],P.iz[V[k]]);}}
+    if(env)for(let k=0;k<3;k++){const i=V[k];this.eu[k]=mul(mul(mul(P.envU[i],env.w),FIX),P.iz[i]);this.ev[k]=mul(mul(mul(P.envV[i],env.h),FIX),P.iz[i]);}
     // top and bottom corner (0x5303c)
     let top=0,ymin=py[0],ymax=py[1];if(py[0]>=py[1]){top=1;ymin=py[1];ymax=py[0];}
     if(ymin>=py[2]){top=2;ymin=py[2];}else if(ymax<=py[2])ymax=py[2];
@@ -44,7 +46,7 @@ export class Raster3D{
     this.right.i=top;this.left.i=top;
     let n;do n=this.rightEdge(P);while(n<=0);this.right.rows=n>>>16;
     do n=this.leftEdge(P,persp);while(n<=0);this.left.rows=n>>>16;
-    if(persp)this.fillPerspective(P,y0,y1-y0,tex);else this.fillAffine(P,y0,y1-y0,tex);
+    if(env)this.fillBlended(P,y0,y1-y0,tex,env);else if(persp)this.fillPerspective(P,y0,y1-y0,tex);else this.fillAffine(P,y0,y1-y0,tex);
   }
   gradient(qa,qb,qc){return mul(sub(mul(sub(qa,qc),this.bcy),mul(sub(qb,qc),this.acy)),this.invDet);}      // d/dx of a value given at the three corners
   // Next edge on the right side (corners in decreasing order). Returns its height in 16.16; when it is not positive the edge keeps its old values.
@@ -62,7 +64,8 @@ export class Raster3D{
     E.dx=Math.trunc(slope);E.x=this.px[from]+Math.trunc(mul(slope,pre))|0;
     const du=mul(sub(this.u[to],this.u[from]),inv),dv=mul(sub(this.v[to],this.v[from]),inv),u=add(mul(du,pre),this.u[from]),v=add(mul(dv,pre),this.v[from]);
     if(persp){E.du=du;E.dv=dv;E.u=u;E.v=v;E.diz=mul(sub(P.iz[q],P.iz[p]),inv);E.iz=add(mul(E.diz,pre),P.iz[p]);}
-    else{E.du=Math.trunc(du);E.dv=Math.trunc(dv);E.u=Math.trunc(u);E.v=Math.trunc(v);}
+    if(this.env){E.deu=mul(sub(this.eu[to],this.eu[from]),inv);E.dev=mul(sub(this.ev[to],this.ev[from]),inv);E.eu=add(mul(E.deu,pre),this.eu[from]);E.ev=add(mul(E.dev,pre),this.ev[from]);}
+    if(!persp){E.du=Math.trunc(du);E.dv=Math.trunc(dv);E.u=Math.trunc(u);E.v=Math.trunc(v);}
     let d=mul(sub(P.r[q],P.r[p]),inv);E.dr=Math.trunc(d);E.r=Math.trunc(add(mul(d,pre),P.r[p]));
     d=mul(sub(P.g[q],P.g[p]),inv);E.dg=Math.trunc(d);E.g=Math.trunc(add(mul(d,pre),P.g[p]));
     d=mul(sub(P.b[q],P.b[p]),inv);E.db=Math.trunc(d);E.b=Math.trunc(add(mul(d,pre),P.b[p]));
@@ -75,7 +78,7 @@ export class Raster3D{
   // One row down: both edges and the span start values; a finished edge is replaced by the next one.
   nextRow(P,persp){
     const L=this.left,R=this.right;L.x=(L.x+L.dx)|0;R.x=(R.x+R.dx)|0;
-    if(persp){L.u=add(L.u,L.du);L.v=add(L.v,L.dv);L.iz=add(L.iz,L.diz);}else{L.u=(L.u+L.du)|0;L.v=(L.v+L.dv)|0;}
+    if(persp){L.u=add(L.u,L.du);L.v=add(L.v,L.dv);L.iz=add(L.iz,L.diz);if(this.env){L.eu=add(L.eu,L.deu);L.ev=add(L.ev,L.dev);}}else{L.u=(L.u+L.du)|0;L.v=(L.v+L.dv)|0;}
     L.r=(L.r+L.dr)|0;L.g=(L.g+L.dg)|0;L.b=(L.b+L.db)|0;L.z=(L.z+L.dz)|0;
     if(--L.rows===0)L.rows=this.leftEdge(P,persp)>>>16;
     if(--R.rows===0)R.rows=this.rightEdge(P)>>>16;
@@ -128,4 +131,30 @@ export class Raster3D{
       if(--height===0)return;this.nextRow(P,true);
     }
   }
+  // As fillPerspective with two textures, each halved without its lowest bit and added (0x5ec1c)
+  fillBlended(P,y,height,tex,env){
+    const L=this.left,[a,b,c]=this.vert,{u:U,v:V,eu:EU,ev:EV,rows,fb,zb}=this,dz=this.dz=Math.trunc(this.gradient(P.depth[a],P.depth[b],P.depth[c]));
+    const gu=this.gradient(U[0],U[1],U[2]),gv=this.gradient(V[0],V[1],V[2]),gz=this.gradient(P.iz[a],P.iz[b],P.iz[c]),ge=this.gradient(EU[0],EU[1],EU[2]),gf=this.gradient(EV[0],EV[1],EV[2]);
+    const A=colours(tex),B=colours(env),{uMask:au,vMask:av}=tex,{uMask:bu,vMask:bv}=env;
+    for(;;y++){
+      const x0=ceilFix(L.x),n=(ceilFix(this.right.x)-x0)|0;
+      if(n>0&&rows&&!rows[y])this.depthOnly(y*this.w+(x0>>16),n>>>16);
+      else if(n>0){
+        const pre=((x0-L.x)|0)*SUBPIX;let u=add(mul(gu,pre),L.u),v=add(mul(gv,pre),L.v),e=add(mul(ge,pre),L.eu),f=add(mul(gf,pre),L.ev),iz=add(mul(gz,pre),L.iz),w=div(1,iz),o=y*this.w+(x0>>16),z=L.z;
+        let u0=toInt(mul(u,w)),v0=toInt(mul(v,w)),e0=toInt(mul(e,w)),f0=toInt(mul(f,w));
+        for(let left=n>>>16;left>0;left-=SPAN){
+          u=add(u,gu*SPAN);v=add(v,gv*SPAN);e=add(e,ge*SPAN);f=add(f,gf*SPAN);iz=add(iz,gz*SPAN);w=div(1,iz);
+          const u1=toInt(mul(u,w)),v1=toInt(mul(v,w)),e1=toInt(mul(e,w)),f1=toInt(mul(f,w)),du=(u1-u0|0)>>4,dv=(v1-v0|0)>>4,de=(e1-e0|0)>>4,df=(f1-f0|0)>>4;
+          for(let k=Math.min(left,SPAN);k>0;k--,o++){
+            const depth=(z>>>6)&0xffff;
+            if(depth<zb[o]){zb[o]=depth;fb[o]=(A[((v0>>>16)&av)*256+((u0>>>16)&au)]&0xfefefe)+(B[((f0>>>16)&bv)*256+((e0>>>16)&bu)]&0xfefefe)>>>1;}
+            z=(z+dz)|0;u0=(u0+du)|0;v0=(v0+dv)|0;e0=(e0+de)|0;f0=(f0+df)|0;
+          }
+          u0=u1;v0=v1;e0=e1;f0=f1;
+        }
+      }
+      if(--height===0)return;this.nextRow(P,true);
+    }
+  }
 }
+const colours=t=>t.rgb??(t.colours??=Uint32Array.from(t.data,i=>t.pal[i]));   // a texture as colours instead of palette numbers

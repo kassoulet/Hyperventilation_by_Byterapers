@@ -32,7 +32,7 @@ flashes, scene switches. Original scene-switch times (seconds):
 | 30.0 | red flash | **lava tunnel** (cb 0x23528, init 0x2329c; a distortion grid with three moving 1/r attractors, see WRITEUP-asm.md sections 11 and 49; bit-exact) with the `skenenp2` kid sprite |
 | 44.1 | | **room** - `0room3.3ds` (cb 0x1f040) |
 | 51.2 | hyperven.png | title sprite over a portrait photo (purple.png) |
-| 58.0 | white flash | **blob** - `dmoykk2.3ds`, env-mapped 1473-vertex blob on `keltanai.png` (cb 0x24bac) |
+| 58.0 | white flash | **blob** - `dmoykk2.3ds`, 1473-vertex blob on `keltanai.png` (cb 0x24bac), every pixel the average of a texture and an environment picture (mapper 0x5e77c) |
 | 72.4 | | **hallu** - `hallu.3ds`: glass dome, grass, comet particle (cb 0x1e7d8) |
 | 83.1 / 93.7 | | **piikit** - `piikit2.3ds` (cb 0x1f45c); returns to hallu 86.6-93.7 |
 | 100.6 | | **metaballs** (cb 0x24578), orange-sweater lady `metanain.png` |
@@ -325,8 +325,8 @@ Two more 3DS files are not loaded: `3DS.BAK` (offset 94904, 20713 bytes) and `PA
 
 ## 6. Port vs original
 `shots/contact_original.png` (frames of the original running under emulation, every 5 s) and `shots/contact_port.png` (the port) and the side-by-side `shots/compare_all.png`
-(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 3.00 / 255 over all 1858 displayed frames, 1216 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; ten scenes are exact;
-the blob, metaballs, tv and flesh scenes and the objects over two of the swirls are only approximations.
+(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 2.48 / 255 over all 1858 displayed frames, 1359 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; eleven scenes are exact;
+the metaballs, tv and flesh scenes and the objects over two of the swirls are only approximations.
 
 
 ### Halftone scene (136.9-139.8 s) - fully reversed
