@@ -14,9 +14,9 @@ export function blendPhoto(fb,photo,k){
 // flat colour 0xRRGGBB at opacity k (0x35ebf, solid fill 0x35db5)
 export function blendColour(fb,rgb,k){
   const c=0xff000000|((rgb&255)<<16)|(rgb&0xff00)|((rgb>>16)&255);for(let o=VY*W,e=o+W*VH;o<e;o++)fb[o]=k>=255?c:mix(fb[o],c,k);}
-// one axis of the clipped rectangle (0x42738): from the centre and size to first pixel, pixel count, start and step in 16.16 texels. Texture span is (size-0.5) texels, clip [-0.5,limit-0.5].
-function span(centre,size,limit){
-  let a=chop(centre-size*0.5),b=chop(centre+size*0.5),u0=0,u1=chop((size-0.5)*65536);const lo=-0.5,hi=limit-0.5;
+// one axis of the clipped rectangle (0x42738): from the centre and size to first pixel, pixel count, start and step in 16.16 texels. Texture span is (size-0.5) texels unless given, clip [-0.5,limit-0.5].
+export function span(centre,size,limit,texels=size-0.5){
+  const half=chop(size*0.5);let a=chop(centre-half),b=chop(centre+half),u0=0,u1=chop(texels*65536);const lo=-0.5,hi=limit-0.5;
   if(a>=hi||b<=lo)return null;
   if(a<lo){u0=chop(chop(chop(chop(lo-a)/chop(b-a))*chop(u1-u0))+u0);a=lo;}
   if(b>hi){u1=chop(chop(chop(chop(hi-a)/chop(b-a))*chop(u1-u0))+u0);b=hi;}
@@ -35,6 +35,17 @@ export function drawSprite(fb,tex,cx,cy,kind,flags,alpha){
       else{const b=dim((s>>16)&255,level),r=grey?b:dim(s&255,level),g=grey?b:dim((s>>8)&255,level),k=flags&SUBTRACT?-1:1,f=k<0?floor0:sat;
         fb[o]=0xff000000|f(((p>>16)&255)+k*b)<<16|f(((p>>8)&255)+k*g)<<8|f((p&255)+k*r);}
     }}
+}
+// Feedback of the spikes room (0x1f4c0, sprite record 0x10ec40, blitter 0x53c15): a 320x200 picture added at half size and half brightness in the top left quarter.
+// The blitter tests one 32-bit texel and draws the next (0x53cb4-0x53ccb). The top byte counts in the test: polygons leave 0 there, sprites 255, and this blitter the green of
+// the pixel it drew before in the row, so black pixels are skipped or not depending on what drew them.
+export function addHalfPicture(fb,picture){
+  const X=span(80,160,W,W-0.5),Y=span(50,100,VH,VH-0.5);
+  for(let j=0;j<Y.n;j++){const row=((Y.u+j*Y.du)>>16)*W;let o=(VY+Y.first+j)*W+X.first,top=0;
+    for(let i=0,u=X.u;i<X.n;i++,o++,u+=X.du){
+      if(!picture[row+(u>>16)])continue;const s=picture[row+(u+X.du>>16)],p=fb[o],g=sat(((p>>8)&255)+((s>>9)&127));
+      fb[o]=top<<24|sat(((p>>16)&255)+((s>>17)&127))<<16|g<<8|sat((p&255)+((s>>1)&127));top=g;}
+  }
 }
 // centre of a sprite record: -1 / -2 in a coordinate mean the left or top / right or bottom edge (0x22145)
 const centre=(v,size,limit)=>v===-1?size/2:v===-2?limit-size/2:v;

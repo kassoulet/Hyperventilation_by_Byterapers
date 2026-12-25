@@ -54,7 +54,7 @@ export function parse3DS(buf){
         walk(b+12,e,(i,bb)=>{if(i===0x0010)curObj.color=[f32(bb)*255,f32(bb+4)*255,f32(bb+8)*255];else if(i===0x0011)curObj.color=[u8[bb],u8[bb+1],u8[bb+2]];
           else if(i===0x4659)curObj.inner=f32(bb);else if(i===0x465A)curObj.outer=f32(bb);else if(i===0x465B)curObj.mult=f32(bb);else if(i===0x4620)curObj.off=true;});sc.lights[curObj.name]=curObj;break;}
       case 0x2100: walk(b,e,(i,bb)=>{if(i===0x0010)sc.ambient=[f32(bb)*255,f32(bb+4)*255,f32(bb+8)*255];else if(i===0x0011)sc.ambient=[u8[bb],u8[bb+1],u8[bb+2]];}); break;
-      case 0x4700: {curObj.kind='camera';curObj.pos=[f32(b),f32(b+4),f32(b+8)];curObj.target=[f32(b+12),f32(b+16),f32(b+20)];curObj.roll=f32(b+24);curObj.lens=f32(b+28);sc.cams[curObj.name]=curObj;break;}
+      case 0x4700: {curObj.kind='camera';curObj.pos=[f32(b),f32(b+4),f32(b+8)];curObj.target=[f32(b+12),f32(b+16),f32(b+20)];curObj.roll=f32(b+24);curObj.lens=f32(b+28);walk(b+32,e,(i,bb)=>{if(i===0x4720)curObj.far=f32(bb+4);});sc.cams[curObj.name]=curObj;break;}
       case 0xB008: sc.seg=[dv.getUint32(b,true),dv.getUint32(b+4,true)]; break;
       case 0xB002: case 0xB003: case 0xB004: case 0xB005: case 0xB006: case 0xB007:
         curNode={type:id,name:'',id:-1,parent:-1,pivot:[0,0,0],pos:null,rot:null,scl:null,fov:null,roll:null,flags:0};sc.nodes.push(curNode);walk(b,e,chunk);break;
