@@ -6,6 +6,8 @@ import {EVENT_GRID,chop,shakeAt} from './port/clock.js';
 import {drawLayer,shakeRows,addHalfPicture,rowsSeen,flipFlash,spriteTable} from './port/layer2d.js';
 // frames of feedback that still show (each halves the light, so eight at most); frames of screens in screens prepared ahead (more is seldom visible); pictures remembered while playing; times painted at load, one per 3D scene
 const FEEDBACK_DEPTH=8,SCREENS_DEPTH=11,PICTURES=24,WARM_UP=[1,45,60,73,83.1,93,100,102,130,141,144,160,175];
+// Gaps between polygons show the picture of two frames before (Stage.render), and where that has a gap at the same pixel, the one before it. Counted over all frames: never in the 7-tick run, up to 7 deep at one tick per frame
+const HOLES_DEPTH=EVENT_GRID===7?1:8;
 // images used by the scenes themselves: materials of the 3DS files, grids, backdrops, sprites of flares and particles
 const IMAGES='glow lens particle orionmos laatta doom forcemao forcemap forcemapidx seina plate lattia 0floor 0reuna pylvas seina2 rako 6 hissi keltanai moykymap moykyenv ruoho 0ikkuna marmori2 envgreen kuvio envi2 isomap metanain holemap0 holemap1 mulju00a mulju00b mulju00aidx mulju00bidx mefisidx forcemaoidx mefis metamap0 fil envplane blob blobidx mormap morenv morbump morbumpidx raita ball ballmid metaenv0 bumpidx'.split(' ');
 // the original's load order (hooked on the object builder 0x2d261): the static uv/material arrays carry over from file to file (WRITEUP-asm.md 47)
@@ -35,7 +37,7 @@ export class Demo{
   // The picture of tick T=floor(70t); every 7th tick is a frame of the reference run
   // deep: how many frames back the screens reached when the chain of the picture was last painted in full
   renderAt(t){
-    const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=21*Math.floor(T/21);   // test mode shows page 0 of the original's three pages, drawn on every third frame
+    const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=3*K*Math.floor(T/(3*K));   // test mode shows page 0 of the original's three pages, drawn on every third frame
     if(Math.abs(T-this.shown)>2*EVENT_GRID)this.deep=0;this.shown=T;this.paint(T,0);
     const fb=this.R.fb;flipFlash(fb,T,EVENT_GRID);                          // flash and row shake are made while the picture is copied to the screen: the next frames do not see them
     const shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake,this.random.shake.get(Math.ceil(T/EVENT_GRID)));
@@ -47,6 +49,7 @@ export class Demo{
   // picture at a time in what is left of `budget` ms (`most` while ticks are left out). The same work paints ticks that the display skipped, which are needed 7 ticks later. Every picture shown is the one renderAt gives.
   play(t,budget,most){
     const start=performance.now(),now=Math.floor(t*70+1e-4);
+    if(EVENT_GRID===1){if(now!==this.shown)this.renderAt(t);return;}         // a single chain: only the one or two ticks that the display skipped have to be painted as well
     let T=now;while(T>this.shown&&T>now-2*EVENT_GRID&&!this.ready(T))T--;
     if(T>this.shown||now<this.shown||now-this.shown>=2*EVENT_GRID)this.renderAt((T>this.shown?T:now)/70+1e-6);
     const until=start+(this.shown<now?most:budget);let step=0;do{const from=performance.now();if(!this.prepare(now))break;step=performance.now()-from;}while(performance.now()+step<until);
@@ -79,7 +82,7 @@ export class Demo{
     if(S.empty){const old=this.pictureAt(T-2*EVENT_GRID,depth);R.clear();R.fb.set(old,VY*W);this.keep(T,depth,null,left);return;}
     const before=S.feedback&&depth<FEEDBACK_DEPTH?this.pictureAt(T-EVENT_GRID,depth+1):null;
     R.clear();R.holes=0;R.under=null;R.rows=S.feedback?rowsSeen[depth]:null;this.lookBack(T,needed,left);S.render(this,R,S.local);
-    if(R.holes&&!depth){const under=this.pictureAt(T-2*EVENT_GRID,1);R.clear();R.under=under;S.render(this,R,S.local);}     // see Stage.render
+    if(R.holes&&depth<HOLES_DEPTH){const under=this.pictureAt(T-2*EVENT_GRID,depth+1);R.clear();R.under=under;S.render(this,R,S.local);}     // see Stage.render
     if(before)addHalfPicture(R.fb,before);
     this.draw2D(T);this.keep(T,depth,left&&S.screens?R.right:needed,S.screens&&!R.right?0:left);
   }

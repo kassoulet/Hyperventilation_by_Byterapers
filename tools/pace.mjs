@@ -1,4 +1,4 @@
-// pace.mjs [URL]: how evenly the player draws in headless Firefox. Without URL it serves web/ on port 8348 itself. Run it with nothing else heavy on the machine.
+// [FPS=70] pace.mjs [URL]: how evenly the player draws in headless Firefox. Without URL it serves web/ on port 8348 itself. FPS=70: the player's ?fps=70 option. Run it with nothing else heavy on the machine.
 // In every scene: seek, then the gaps between screen refreshes during the first 0.7 s after the seek (first) and the following 3 s. The player draws in the refresh callback, so a slow
 // picture shows as a long gap. The player may also leave a picture standing while it prepares others, so the pictures that really changed are counted too, with the longest wait for one. Fails when more than 2% of the later gaps of a scene are over 40 ms.
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';
@@ -25,7 +25,7 @@ const ctx = (await send('browsingContext.getTree')).result.contexts[0].context, 
 const ev = async e => { const r = await send('script.evaluate', { expression: e, target: { context: ctx }, awaitPromise: true, resultOwnership: 'none' }); if (r.result?.type === 'exception') console.log('exception', r.result.exceptionDetails.text); return r.result?.result?.value; };
 const ready = async () => { for (let i = 0; i < 120; i++) { if (await ev('window.demoReady') === true) return true; await sleep(250); } return false; };
 
-await nav(url); check(await ready(), 'player ready'); await ev("document.getElementById('go').click()"); await sleep(2500);
+await nav(url + (process.env.FPS ? '?fps=' + process.env.FPS : '')); check(await ready(), 'player ready'); await ev("document.getElementById('go').click()"); await sleep(2500);
 const gaps = (from, ms) => ev(`new Promise(r=>{const g=[],p=[];let a=performance.now(),s=a,c=a,was=-1;${from}(function f(){const n=performance.now();g.push(n-a);a=n;if(demo.shown!==was){was=demo.shown;p.push(n-c);c=n;}if(n-s<${ms})requestAnimationFrame(f);else{p.push(n-c);p.sort((x,y)=>x-y);g.sort((x,y)=>x-y);r(JSON.stringify({g,p}))}})()})`).then(JSON.parse);
 for (const [n, t] of [['space', 5], ['lava', 34], ['room', 45], ['portrait', 52], ['blob', 60], ['hallu', 74], ['piikit', 83.2], ['hallu2', 88], ['piikit2', 94.5], ['metaballs', 104], ['photos', 118], ['swirl 1', 129], ['swirl 2', 134], ['halftone', 137.5], ['swirl 3', 140.5], ['balls', 144], ['balls 2', 152], ['tv', 160], ['tv late', 167], ['flesh', 175], ['flesh late', 181]]) {
   const { g: first, p: early } = await gaps(`{const s=document.getElementById('seek');s.value=${t * 10};s.dispatchEvent(new Event('input'))}`, 700), { g, p } = await gaps('', 3000), slow = g.filter(x => x > 40).length;

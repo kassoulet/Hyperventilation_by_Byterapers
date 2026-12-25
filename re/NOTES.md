@@ -110,3 +110,11 @@ Measured (pace.mjs now also counts pictures that really changed): gaps over 40 m
 
 # Session 2026-12-25 (13): site pages
 `web/about.html` and `web/porting.html`, with `site.css` from the 303 port and six pictures drawn by the port (`web/assets/site/`, lossless). Facts from hyper.nfo, strings of the unpacked program and these notes. The contact list of the NFO (private addresses, a phone number) is left out of the page. Both pages are in the fftest list.
+
+# Session 2026-12-25 (14): the run at 70 frames a second in the player
+`web/js/port/run.js` holds step and seed; `?fps=70` gives step 1. `clock.js` and `random.js` import it, so no script order matters. Reference with the player's own generator state: `frames.mjs $S/rc/s0 $S/shown1p.bin 1`.
+`tools/seekcmp.mjs` (new) plays through `Demo.play` on a simulated 60 Hz display and compares with the original's frames. It found what `portcmp.mjs` cannot, because that one draws every tick in order: with ticks left out, 7 of 108 pictures at the start of the room had one wrong pixel. A gap between polygons shows the picture of two frames before; at one tick per frame that has a gap at the same pixel up to 7 times in a row (15 frames of 217 with gaps), at 7 ticks never (31 frames). Now followed back (`HOLES_DEPTH`; the default keeps its depth of 1).
+`Demo.play` at step 1 is `renderAt`: there is one chain, not seven.
+Particles: a seek replayed all calls since the start of the scene, at step 1 828 ms at 185 s. Now `replay()` moves each living particle from its birth in one go: 99 ms (default 190 -> 34 ms). No checkpoints are kept any more. The dust (life 900 ticks) stays the most expensive: 215 ms at 100 s, in node.
+Tried and dropped: colouring only the needed rows of a left-out tv picture (12.8 -> 12.1 ms for two ticks).
+Pace: table in README. The machine was loaded by other programs.

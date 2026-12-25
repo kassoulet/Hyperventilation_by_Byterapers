@@ -1,8 +1,10 @@
 // main.js - player: canvas 320x240 shown 4:3 (square pixels in VESA 320x240), music via libopenmpt (chiptune3), pause + seek anywhere.
 import {Demo} from './demo.js';
 import {CHAPTERS,chapterAt} from './port/scenes.js';
+import {RUN} from './port/run.js';
 const TEST=new URLSearchParams(location.search).has('test');window.demoTest=TEST;
 const $=id=>document.getElementById(id);
+if(RUN.step===1)document.querySelector('small').append(' - the run at 70 frames a second');   // ?fps=70
 const d=new Demo();window.demo=d;
 const cvs=$('c'),ctx=cvs.getContext('2d');
 // playing = what the user wants; the clock runs when that is set and the music is not loading. music: 'none' until the first Play, then 'loading', then 'ready', or 'failed' (the picture then runs without sound)

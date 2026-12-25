@@ -5,8 +5,9 @@
 // T-that frame at the next renders, so the whole 2D state is a function of (T,K) and seeking needs no replay.
 // The port uses K=EVENT_GRID=7 for the script (records take effect at the ticks of the emulator's reference run, up to 6 ticks = 86 ms later than on a machine that draws every tick) and any T for the drawing:
 // it moves at the display's rate, and on every 7th tick it is the reference run's frame.
-// globalThis.demoRun={step,seed}: another run of the original, for tools/portcmp.mjs only
-export const TICKS=70,EVENT_GRID=globalThis.demoRun?.step??7;
+// With ?fps=70 EVENT_GRID is 1 (run.js): every tick is a frame of that run.
+import {RUN} from './run.js';
+export const TICKS=70,EVENT_GRID=RUN.step;
 export const eventFrame=(t,K)=>K*Math.ceil((t*TICKS+K)/K-1e-6);          // tick of the frame that executes a record at song time t
 const SPRITE_FN=0x222c4;                                                    // script records that call the sprite command switch
 const START=1,STOP=2,TO_FRONT=3,FADE_IN=4,FADE_OUT=5,FADE_TO=6,FLASH=7,FADER_OFF=8,SPEED=13;

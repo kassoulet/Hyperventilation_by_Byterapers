@@ -44,17 +44,20 @@
 <tr><td>7 timer ticks per frame (10 frames a second)</td><td>1858</td><td>1858</td></tr>
 <tr><td>5 ticks per frame (14 a second), other random values</td><td>2602</td><td>2601</td></tr>
 <tr><td>1 tick per frame (70 a second), other random values</td><td>13006</td><td>13001</td></tr>
+<tr><td>1 tick per frame, the random values of the first run (the player with <code>?fps=70</code>)</td><td>13006</td><td>13001</td></tr>
 </table>
-<p>The port was developed against the first run only. The other two were made afterwards, to find out whether it is right beyond that. The first try at the second run was exact in only 1746 of 2602 frames: some speeds were written for 7 ticks per frame, and a flash was kept in a buffer where it does not belong. The first run could not show either. With these fixed, six frames are left that differ, by one pixel each except one with six pixels.</p>
+<p>The port was developed against the first run only. The others were made afterwards, to find out whether it is right beyond that. The first try at the second run was exact in only 1746 of 2602 frames: some speeds were written for 7 ticks per frame, and a flash was kept in a buffer where it does not belong. The first run could not show either. With these fixed, six frames are left that differ, by one pixel each except one with six pixels.</p>
 <table><tr><th>other checks</th><th>result</th></tr>
 <tr><td>400 seeks to random moments against playing from the start</td><td>0 pictures differ</td></tr>
 <tr><td>the player in headless Firefox against the same code in node, 34 seeks</td><td>0 bytes differ</td></tr>
+<tr><td>the player with <code>?fps=70</code>, simulated 60 Hz display, against the original: 4208 pictures while playing, 600 seeks</td><td>4 and 0 pictures differ</td></tr>
 <tr><td>pace in headless Firefox at 21 places, on the author's machine</td><td>59 to 61 refreshes per second</td></tr>
+<tr><td>the same with other programs running: default, then <code>?fps=70</code></td><td>49 to 61, then 49 to 61 refreshes per second</td></tr>
 </table>
 
 <h2 id="limits">7. What is not exact, or not known</h2>
 <ul>
-<li><b>There is no single correct run.</b> The original draws as fast as the machine allows, and some things advance once per frame, not with time: the balls inside the last creature, the picture trails, the blur radius, the shaking of the lyrics. The player shows the first run of the table, one frame per 7 ticks (10 frames a second), and draws the moments between those frames as well, so movement is smooth. Those pictures in between belong to no run of the original. A PC that reached 70 frames a second would have shown shorter trails and a much faster last creature.</li>
+<li><b>There is no single correct run.</b> The original draws as fast as the machine allows, and some things advance once per frame, not with time: the balls inside the last creature, the picture trails, the blur radius, the shaking of the lyrics. The player shows the first run of the table, one frame per 7 ticks (10 frames a second), and draws the moments between those frames as well, so movement is smooth. Those pictures in between belong to no run of the original. A PC that reached 70 frames a second would have shown shorter trails and a much faster last creature: <a href="index.html?fps=70">this link plays that run</a>. Nobody knows which rate the authors saw.</li>
 <li><b>The six frames.</b> In four of them the original reads a pixel just behind the end of the picture for the screens in the tv scene; the port has no such memory. One is a rounding difference in the photo tunnel. The cause of the one with six pixels is not known.</li>
 <li><b>Runs with a changing frame rate</b>, as on any real PC, were not tested, and nothing after 185.8 seconds.</li>
 <li><b>After a seek</b> into the spikes rooms or the tv scene the first 0.7 seconds are not smooth: a picture can stand for up to about 0.1 second while the earlier ones are painted.</li>

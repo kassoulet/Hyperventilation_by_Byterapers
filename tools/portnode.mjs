@@ -1,6 +1,7 @@
 // portnode.mjs: run the player's renderer (web/js/demo.js) in node: just enough of document/fetch/Image for Demo.load() and renderAt(). No browser needed.
-import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url';
-if (process.env.STEP) globalThis.demoRun = { step: +process.env.STEP, seed: +process.env.SEED };   // must be set before web/js/port/clock.js is loaded: import this file first
+import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { Worker, isMainThread, workerData, parentPort } from 'worker_threads';
+if (process.env.STEP || process.env.SEED) globalThis.demoRun = { step: +(process.env.STEP || 7), seed: +(process.env.SEED || 2968709894) };   // must be set before web/js/port/run.js is loaded: import this file first
+if (!isMainThread && workerData?.run) globalThis.demoRun = workerData.run;                                // see framesOf()
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
 export function decodePNG(b) {   // 8-bit PNGs, any colour type, no interlace -> RGBA (like the browser, without colour management)
   let o = 8, w, h, depth, ct, il, pal, trns; const id = [];
@@ -20,3 +21,6 @@ globalThis.Image = class { async decode() { this.png = decodePNG(fs.readFileSync
 const netFetch = globalThis.fetch;
 globalThis.fetch = async u => { if (/^https?:/.test(u)) return netFetch(u); const b = fs.readFileSync(WEB + u); return { json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
 export async function loadDemo(test = false) { globalThis.demoTest = test; const { Demo } = await import('../web/js/demo.js'), d = new Demo(); await d.load(); return d; }
+// The pictures (320x240 RGBA) at the given times of another run {step, seed}, drawn in a worker: the run is fixed when the port's files are loaded, so one thread cannot hold two
+export const framesOf = (run, times) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { run, times } }); w.once('message', m => ok(m.map(b => Buffer.from(b)))); w.once('error', ko); });
+if (!isMainThread && workerData?.run) { const d = await loadDemo(false); parentPort.postMessage(workerData.times.map(t => { d.renderAt(t); return Buffer.from(d.R.fb.buffer.slice(d.R.fb.byteOffset, d.R.fb.byteOffset + d.R.fb.byteLength)); })); }

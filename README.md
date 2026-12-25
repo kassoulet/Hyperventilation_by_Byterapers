@@ -6,9 +6,9 @@ cd web && python3 -m http.server 8000      # open http://localhost:8000/  (click
 ```
 Player: canvas 320x240 shown at **4:3** (the original's VESA 320x240 mode has square pixels; the picture is a 320x200 viewport with 20-pixel bars, like the original),
 music through libopenmpt (chiptune3, `web/vendor`), play/pause, a seek bar that works anywhere (the whole demo is a pure function of the music time, so seeking just sets the
-module position with `setPos` and re-renders), fullscreen, keys: Space, Left/Right (5 s, Shift 10 s), Up/Down (previous/next scene), Home/End, F, M, C.
+module position with `setPos` and re-renders), fullscreen, `?fps=70` in the address shows the run at 70 frames a second (see below), keys: Space, Left/Right (5 s, Shift 10 s), Up/Down (previous/next scene), Home/End, F, M, C.
 Display option **CRT** (checkbox / key `C`, remembered, off by default): a CSS scanline overlay (one soft dark band per canvas row, faint vignette). The stage height is snapped to a whole number k of device pixels per source row so the bands are regular (no moire); unavailable when k<2 (small window). Display only, pixel data untouched.
-Tests: `node tools/shot.mjs OUTDIR t1 t2 ...` (frames of the port in headless Chrome), `node tools/perf.mjs` (3-11 ms/frame), `node tools/uitest.mjs` (play/pause/seek smoke test); these three need Chrome. `node tools/fftest.mjs` (headless Firefox: pages, play, pause, 34 seeks with the canvas equal to the frame computed in node; Play, cancel and seek while the music is still loading, and a missing music file), `node tools/portcmp.mjs SHOWN.bin [normal|test] [T0 T1]` (the player in node against every displayed frame; `re/NOTES.md` says how to make SHOWN.bin). Audio is not listened to by any test.
+Tests: `node tools/shot.mjs OUTDIR t1 t2 ...` (frames of the port in headless Chrome), `node tools/perf.mjs` (3-11 ms/frame), `node tools/uitest.mjs` (play/pause/seek smoke test); these three need Chrome. `node tools/fftest.mjs` (headless Firefox: pages, play, pause, 34 seeks with the canvas equal to the frame computed in node; the same for `?fps=70`; Play, cancel and seek while the music is still loading, and a missing music file), `node tools/seekcmp.mjs SHOWN.bin` (what the player shows while playing and after seeks, against the same frames), `node tools/portcmp.mjs SHOWN.bin [normal|test] [T0 T1]` (the player in node against every displayed frame; `re/NOTES.md` says how to make SHOWN.bin). Audio is not listened to by any test.
 
 ## What is here
 * `HYPER.exe Hyper.dat Hypermmx.xm hyper.nfo File_id.diz` - originals (untouched).
@@ -73,9 +73,45 @@ Lighting is now the original's model (reverse engineered from 0x463ec: per-verte
 The recompile equals Unicorn on page 0 at all 2602 frame boundaries of the 5-tick run; the 1-tick run was not made in Unicorn. The first comparison with the 5-tick run gave only 1746 of 2602. The causes were errors of the port that the 7-tick run could not show: 7 ticks and 0.1 s written as constants in the particles, the photo camera and the drift of a lyric; the blob disappearing one frame early or late; and the white flash being kept in the picture buffer, where a gap between polygons showed it again two frames later.
 The frames that still differ: four (one, and three) have one wrong pixel in the tv scene, or a copy of it on a screen, because the mapper there reads just past the end of the picture, in memory the port does not have; one has one pixel in the photos (JavaScript doubles against the x87's 64-bit mantissa); one, at tick 8040, has 6 pixels with red one step off, cause not found.
 
-**What depends on the step.** These things advance once per frame and not with time: the balls in the flesh scene, the feedback trail and the screens in screens, blur radius, row shake and lyric shake, the photo camera's turning, and the number of random values drawn. The original therefore looks different at every frame rate and there is no one right picture for a moment. The player keeps the 7-tick run (the one it was checked against first) and draws the ticks between its frames with the same rules, a frame before being 7 ticks before. At every 7th tick it shows that run exactly; the pictures between them are no run of the original. Showing the 70 frames/s run instead would be a change of one constant (`EVENT_GRID` in `clock.js`), with shorter trails and flesh balls 7 times as fast; which rate the authors saw is not known.
+**What depends on the step.** These things advance once per frame and not with time: the balls in the flesh scene, the feedback trail and the screens in screens, blur radius, row shake and lyric shake, the photo camera's turning, and the number of random values drawn. The original therefore looks different at every frame rate and there is no one right picture for a moment. The player keeps the 7-tick run (the one it was checked against first) and draws the ticks between its frames with the same rules, a frame before being 7 ticks before. At every 7th tick it shows that run exactly; the pictures between them are no run of the original. The run at 70 frames/s can be chosen, see below.
 
-**Not covered:** other steps and generator states than these three, steps that change during a run (as on a real PC), and anything after 185.8 s.
+**The run at 70 frames a second: `?fps=70`.** The page opened as `index.html?fps=70` shows the run at one tick per frame instead (`web/js/port/run.js`; any other value is ignored). Trails are shorter, the balls of the flesh scene are 7 times as fast, and script records take effect within a tick. Nobody knows which frame rate the authors saw, so the default stays the run the port was written against. A display of 60 refreshes a second leaves out ten of the 70 pictures; those are painted all the same where the next one depends on them.
+
+Measured (2026-12-25), with the generator state the player uses:
+* against a fourth run of the original at 1 tick per frame and generator 2968709894: 13001 of 13006 frames exact (`STEP=1 node tools/portcmp.mjs OUT`), the same five frames as above;
+* what the player shows on a simulated 60 Hz display, 2 seconds from each of 37 places, and after 600 seeks (`STEP=1 node tools/seekcmp.mjs OUT 2 600`): 4208 pictures while playing, 4 differing (four of those five frames); 600 seeks, 0 differing;
+* in headless Firefox 17 seeks and 16 pictures taken while playing equal the frame computed in node (`tools/fftest.mjs`);
+* a seek takes 9 ms (median of the 600, in node), at worst 241 ms, late in the second spikes room, where up to 900 calls of the dust emitter have to be worked out.
+
+Pace in headless Firefox, both modes one after the other (`node tools/pace.mjs`, `FPS=70 node tools/pace.mjs`). Other programs were running (load average 5.5 and 6.6), which lowers both columns; the figures of 59 to 61 above are from a quieter machine:
+
+| Spot | default: refreshes/s | gaps over 40 ms in 3 s | worst gap after the seek | `?fps=70`: refreshes/s | gaps over 40 ms in 3 s | worst gap after the seek |
+|---|---|---|---|---|---|---|
+| space | 58 | 1 of 175 | 28 ms | 59 | 1 of 178 | 21 ms |
+| lava | 61 | 0 of 182 | 20 ms | 60 | 0 of 180 | 28 ms |
+| room | 53 | 1 of 159 | 31 ms | 58 | 2 of 175 | 42 ms |
+| portrait | 59 | 0 of 177 | 26 ms | 59 | 0 of 177 | 31 ms |
+| blob | 57 | 0 of 172 | 41 ms | 57 | 1 of 172 | 63 ms |
+| hallu | 60 | 0 of 180 | 18 ms | 59 | 0 of 177 | 22 ms |
+| piikit | 59 | 2 of 177 | 56 ms | 56 | 4 of 169 | 68 ms |
+| hallu2 | 60 | 0 of 180 | 35 ms | 60 | 0 of 179 | 36 ms |
+| piikit2 | 58 | 3 of 175 | 60 ms | 59 | 1 of 178 | 93 ms |
+| metaballs | 53 | 0 of 160 | 57 ms | 59 | 1 of 176 | 30 ms |
+| photos | 60 | 0 of 181 | 20 ms | 61 | 0 of 182 | 24 ms |
+| swirl 1 | 59 | 0 of 178 | 77 ms | 60 | 1 of 180 | 23 ms |
+| swirl 2 | 59 | 1 of 177 | 24 ms | 60 | 0 of 180 | 24 ms |
+| halftone | 59 | 1 of 178 | 25 ms | 59 | 0 of 177 | 21 ms |
+| swirl 3 | 60 | 0 of 179 | 32 ms | 58 | 3 of 174 | 23 ms |
+| balls | 60 | 0 of 181 | 29 ms | 61 | 0 of 182 | 41 ms |
+| balls 2 | 61 | 0 of 182 | 25 ms | 60 | 1 of 180 | 27 ms |
+| tv | 57 | 1 of 172 | 72 ms | 58 | 3 of 173 | 65 ms |
+| tv late | 50 | 2 of 150 | 95 ms | 49 | 12 of 148 | 104 ms |
+| flesh | 53 | 2 of 160 | 46 ms | 53 | 1 of 160 | 49 ms |
+| flesh late | 49 | 1 of 146 | 37 ms | 55 | 0 of 164 | 110 ms |
+
+The script's limit (at most 2% of the gaps over 40 ms) was passed at all 21 places by default and missed at two with `?fps=70`: the first spikes room and the later tv scene. Every tick there needs the picture of the tick before, so a late refresh makes the next one longer.
+
+**Not covered:** other steps and generator states than these four, steps that change during a run (as on a real PC), and anything after 185.8 s.
 Known gaps: no text-mode menu, timing of lyric strip animation. Sound is not emulated in the harness (No-Sound device forced; the 70 Hz timer and MIDAS position are injected), so original frames are ground truth for visuals only.
 
 **Firefox: picture slightly early.** Reading the browser's `AudioContext.outputLatency` can freeze the page for good in Firefox (cause unknown), so since 2026-12-24 the player does not read it there and the picture runs ahead of the sound by the output delay, which is not measured. Headless Firefox, load + Play + seek: 1 of 12 loads froze with the read, 0 of 30 without it.

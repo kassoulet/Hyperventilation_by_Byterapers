@@ -1,7 +1,7 @@
 // fftest.mjs [URL]: the player in headless Firefox over WebDriver BiDi. Without URL it serves web/ on port 8347 itself.
 // Checks: pages, images and links; no recompiled code in web/; 4:3 picture; play (clock advances with the music); pause; seeks, with the canvas compared byte for byte with the frame
-// tools/portnode.mjs computes in node for the same time; play after a seek; console errors. Own profile and debug port; it stops only the browser it started.
-import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http'; import { loadDemo } from './portnode.mjs';
+// tools/portnode.mjs computes in node for the same time; play after a seek; the ?fps=70 option, the same way; console errors. Own profile and debug port; it stops only the browser it started.
+import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http'; import { loadDemo, framesOf } from './portnode.mjs';
 const WEB = new URL('../web/', import.meta.url).pathname, HTTP = 8347, BIDI = 9347, sleep = ms => new Promise(r => setTimeout(r, ms)); let server = null, url = process.argv[2];
 if (!url) {
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp' };
@@ -20,7 +20,7 @@ const prof = fs.mkdtempSync(path.join(os.homedir(), 'snap/firefox/common/bhyper-
 fs.writeFileSync(path.join(prof, 'user.js'), ['media.autoplay.default", 0', 'media.autoplay.blocking_policy", 0', 'browser.shell.checkDefaultBrowser", false'].map(x => `user_pref("${x});\n`).join(''));
 const ff = spawn('firefox', ['--headless', '--no-remote', '--profile', prof, `--remote-debugging-port=${BIDI}`, '--width=1100', '--height=900'], { stdio: 'ignore', detached: true });
 const stop = async code => { try { process.kill(-ff.pid, 'SIGTERM'); } catch {} await sleep(2000); try { process.kill(-ff.pid, 'SIGKILL'); } catch {} await sleep(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); server?.close(); proxy.close(); process.exit(code); };
-setTimeout(() => { console.log('FAIL timeout of the whole test'); stop(1); }, 160000).unref();
+setTimeout(() => { console.log('FAIL timeout of the whole test'); stop(1); }, 220000).unref();
 let ws; for (let i = 0; i < 100 && !ws; i++) { await sleep(300); try { const w = new WebSocket(`ws://127.0.0.1:${BIDI}/session`); await new Promise((ok, ko) => { w.onopen = ok; w.onerror = ko; }); ws = w; } catch {} }
 if (!ws) { console.log('FAIL could not connect to firefox'); await stop(1); }
 let id = 0, fails = 0; const pend = new Map(), logs = [], check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails++; };
@@ -52,6 +52,21 @@ for (const t of T) {
 }
 check(!bad, `${T.length - bad}/${T.length} seeks: canvas = the frame computed in node`);
 await click('pp'); await seek(116); await sleep(3000); const e = await clock(); check(e >= 118 && e <= 120, `play after a seek to 116 s: clock ${e} s after 3 s`);
+await click('pp');
+// ?fps=70: the run at one tick per frame; anything unknown is the default
+const step = () => ev("import('./js/port/clock.js').then(m=>m.EVENT_GRID)"), grab = "(()=>{const d=document.getElementById('c').getContext('2d').getImageData(0,0,320,240).data;let s='';for(let i=0;i<d.length;i+=8192)s+=String.fromCharCode(...d.subarray(i,i+8192));return demo.shown+' '+btoa(s)})()";
+const picture = async () => { const [tick, s] = (await ev(grab)).split(' '); return { tick: +tick, pixels: Buffer.from(s, 'base64') }; };
+check(await step() === 7, 'no option: 7 ticks per frame');
+for (const q of ['?fps=71', '?fps=constructor', '?fps=']) { await nav(url + q); const ok = await ready() && await step() === 7; await seek(83.5); await sleep(120); d.renderAt(83.5); check(ok && Buffer.compare((await picture()).pixels, Buffer.from(d.R.fb.buffer, d.R.fb.byteOffset, d.R.fb.byteLength)) === 0, `${q}: the default run`); }
+await nav(url + '?fps=70'); check(await ready() && await step() === 1, '?fps=70: player ready, 1 tick per frame');
+const got = [], sought = [5, 44.2, 47, 57, 60, 73, 84, 99.9, 104, 116, 131, 145, 160.5, 170, 175, 185, 94];
+for (const t of sought) { await seek(t); await sleep(400); got.push(await picture()); }
+await click('go'); await sleep(2500); for (const t of [43.8, 82.6, 95, 118, 135, 158, 170, 182]) { await seek(t); for (const ms of [250, 700]) { await sleep(ms); got.push(await picture()); } }
+{ const c = await clock(); check(c >= 182 && c <= 184, `?fps=70: play after a seek to 182 s: clock ${c} s after 1 s`); }
+const right = await framesOf({ step: 1, seed: 2968709894 }, got.map(g => g.tick / 70 + 1e-6)), equal = got.map((g, i) => Buffer.compare(g.pixels, right[i]) === 0), count = l => l.filter(x => x).length, n = sought.length;
+got.forEach((g, i) => { if (!equal[i]) console.log(`     tick ${g.tick} differs (${i < n ? 'seek' : 'playing'})`); });
+check(got.slice(0, n).every((g, i) => g.tick === Math.floor(sought[i] * 70 + 1e-4)) && count(equal.slice(0, n)) === n, `?fps=70: ${count(equal.slice(0, n))}/${n} seeks: canvas = the frame computed in node`);
+check(count(equal.slice(n)) === got.length - n, `?fps=70: ${count(equal.slice(n))}/${got.length - n} pictures taken while playing = the frame computed in node`);
 // slow and missing music
 const text = i => ev(`document.getElementById('${i}').textContent`), sound = () => ev('window.music()'), trouble = async mode => { asked = 0; await nav(`http://127.0.0.1:${TROUBLE}/${mode}/`); return ready(); };
 const until = async (f, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await f()) return true; return false; };
