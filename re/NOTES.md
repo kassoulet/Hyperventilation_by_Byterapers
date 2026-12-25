@@ -57,3 +57,9 @@ Mapper: setup 0x43710 -> 0x5e77c (always perspective) -> inner loop 0x5ec1c. Tex
 Scene: 3DS frame = tick + 100, backdrop keltanai, FOV factor. Its object is removed (record 0x24c60, 72.298 s) one frame before the hallu room is installed: no drawing in that frame, the flip shows the buffer of two frames before (`emptyLast`).
 Beat blur: a burst started one frame early where T/70 rounded down (69.9 s; `rec-t>=0.1` on floats), fixed; that also touched one metaball frame.
 Result: blob 144/144 (was 1/144, 6.610); normal 1359/1858, mean 2.479; test mode 1354/1858, 1.285. Mesh building skips far-apart planes early: first blob picture 1281 -> 31 ms in node (built while loading).
+
+# Session 2026-12-25 (5): first swirl, morph tracks
+The object of morph.3ds has a morph track (chunk 0xB026): key = frame, object name. Per frame 0x39c10 picks the segment (same ease as the other tracks) and 0x46a38(own mesh, A, B, t) mixes positions (+4) and normals (+0x40), normalises with table 0x145140, then 0x32b30 per face for the planes. The own mesh is a copy (0x32824) whose coplanar flags are cleared, so faces 58/59 are not a run in the copy. Port: `mixMeshes`, `copyMesh` in scene3d.js.
+`scenetest.mjs S morph Camera01 9100`: camera, positions, normals, planes, matrix all equal. Scene = grid of 0x2522c with the object drawn over it (`over`), 3DS frame = scene tick.
+Result: 128.6-132.8 s all exact; swirl row 72 -> 115 of 152, normal 1402/1858, mean 2.447.
+Last swirl (morph2.3ds, 139.8-143.7 s): geometry equal as well (`scenetest.mjs S morph2 Camera01 9905`), but its material is type 0x47, another mapper.

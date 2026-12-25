@@ -26,6 +26,8 @@ const blob=(d,R,tick)=>stage(d,'dmoykk2',{fog:0,backdrop:'keltanai'}).render(R,'
 // playing when the picture is drawn, one frame (7 ticks) before it is shown.
 const BALLS_ROW=2495,ballsFrame=(d,T)=>Math.trunc(12.5*(d.songRow((T-K)/70)-BALLS_ROW));
 const balls=start=>(d,R,tick)=>{const T=eventFrame(start,K)+tick;stage(d,'ball2',{fog:0,backdrop:'raita'}).render(R,'Camera01',ballsFrame(d,T),tick>K?ballsFrame(d,T-K):null);};
+// First swirl (callback 0x254a8): the shaded grid, then the object of morph.3ds over it, 3DS frame = scene tick
+function gridAndObject(d,R,tick){swirl1(d,R,tick);stage(d,'morph',{fog:0,over:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}
 // emptyLast: the scene's object is removed one frame before the next scene is installed; nothing is drawn, so the buffer still has its picture of two frames before
 export const EXACT=[
   {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
@@ -37,7 +39,7 @@ export const EXACT=[
   {name:'blob',start:BLOB_START,end:HALLU.start,render:blob,emptyLast:true},
   {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
   {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,Math.ceil(tick/7));}},       // 0x20bc4
-  {name:'swirl 1',start:128.49675,end:132.74307,render(d,R,tick){swirl1(d,R,tick);}},                   // 0x254a8 (the grid is exact, the morph.3ds object on it is not)
+  {name:'swirl 1',start:128.49675,end:132.74307,render:gridAndObject},
   {name:'swirl',start:132.74307,end:136.71366,render(d,R,tick){swirl2(d,R,(tick+1e-6)/70);}},             // 0x21f28
   {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
   {name:'balls',start:143.66219,end:147.1916,render:balls(143.66219)},

@@ -68,7 +68,7 @@ export function parse3DS(buf){
       case 0xB024: curNode.roll=track(b,'roll'); break;
       case 0xB026: {const n=dv.getUint32(b+10,true);let q=b+14;const keys=[];      // morph track: frame -> name of the target object
         for(let i=0;i<n;i++){const frame=dv.getUint32(q,true),fl=dv.getUint16(q+4,true);q+=6;const kv=[0,0,0,0,0];for(let k=0;k<5;k++)if(fl&(1<<k)){kv[k]=f32(q);q+=4;}const [nm,e2]=cstr(q);q=e2;keys.push({f:frame,name:nm,ein:kv[3],eout:kv[4]});/*ease-to, ease-from: 0x2f580 stores them at +0x10/+0x14 of the key*/}
-        curNode.morph=keys;break;}
+        keys.flags=dv.getUint16(b,true);curNode.morph=keys;break;}
     }
   }
   walk(0,buf.byteLength,chunk);

@@ -29,7 +29,7 @@ the music (the real XM through libopenmpt).
 Lighting is now the original's model (reverse engineered from 0x463ec: per-vertex RGB point lights with inner/outer smooth-step range, ambient from the 3DS file, depth fade, 63-level shade LUT, the animated range of the 'flash' lights sampled from the original; see `WRITEUP-effects.md`, `WRITEUP-asm.md` section 10).
 **What "exact" is measured against.** The reference is every frame the original displays in one emulated run: 1858 frames, one per 7 ticks of the 70 Hz timer, on a virtual clock. A static recompile of HYPER.EXE (`re/rc/`, offline only) reproduces the emulator's picture on all 1858 frame boundaries (page 0, 0 differing bytes) and then gives the page that is really shown, because the original flips between three pages. The older reference frames (`re/golden`) read page 0 only, so they are up to two frames old; the earlier figures of this README (5.85 on 37 tuned frames) were measured on those and understated the player's error: against the displayed frames it was 9.07.
 
-**The normal player today: 1359 of 1858 displayed frames with 0 differing pixels, mean error 2.48 / 255** (`node tools/portcmp.mjs SHOWN.bin`; test mode `?test=1` against the page-0 frames: 1354 of 1858, mean 1.28).
+**The normal player today: 1402 of 1858 displayed frames with 0 differing pixels, mean error 2.45 / 255** (`node tools/portcmp.mjs SHOWN.bin`; test mode `?test=1` against the page-0 frames: 1399 of 1858, mean 1.25).
 
 | Scene | From (s) | Exact frames | Mean error /255 | Before (2026-12-24) | Worst frame |
 |---|---|---|---|---|---|
@@ -44,17 +44,16 @@ Lighting is now the original's model (reverse engineered from 0x463ec: per-verte
 | piikit2 | 93.7 | 70 / 70 | 0.000 | 3.132 | - |
 | metaballs | 100.7 | 3 / 142 | 9.037 | 12.333 | 35.41 at 114.4 s |
 | photos | 114.9 | 137 / 137 | 0.000 | 8.042 | - |
-| swirl | 128.6 | 72 / 152 | 0.569 | 18.482 | 16.88 at 132.9 s |
+| swirl | 128.6 | 115 / 152 | 0.169 | 18.482 | 1.56 at 140.1 s |
 | balls | 143.8 | 139 / 140 | 0.007 | 16.368 | 1.03 at 143.8 s |
 | tv | 157.8 | 2 / 141 | 13.877 | 15.014 | 22.93 at 170.6 s |
 | (gap) | 171.9 | 0 / 1 | 14.722 | 13.337 | 14.72 at 171.9 s |
 | flesh | 172.0 | 0 / 138 | 9.155 | 11.359 | 15.24 at 174.8 s |
 | end | 185.8 | 0 / 1 | 0.807 | 43.307 | 0.81 at 185.8 s |
 
-* Exact, every frame of the scene: space (0-30 s), lava tunnel, room, portrait, blob, both hallu scenes and both spikes rooms (piikit), the photos, the two-layer swirl (133.0-136.9 s), both runs of the halftone and the balls, with their sprites, fades, flash, beat blur, row shake, particles and lens flares. The balls row shows 139 of 140 because its first frame still belongs to the last swirl.
+* Exact, every frame of the scene: space (0-30 s), lava tunnel, room, portrait, blob, both hallu scenes and both spikes rooms (piikit), the photos, the first swirl with its morphing object (128.6-132.8 s), the two-layer swirl (133.0-136.9 s), both runs of the halftone and the balls, with their sprites, fades, flash, beat blur, row shake, particles and lens flares. The balls row shows 139 of 140 because its first frame still belongs to the last swirl.
 * These 3D scenes run on `web/js/port/scene3d.js` (3DS file to world), `geometry.js` (transform, clipping, lighting, polygon order), `raster3d.js` (span mappers) and `flares.js`/`particles.js`, written after the listing with the original's rounding. `re/rc/enginetest.mjs` and `re/rc/scenetest.mjs` compare the stages with the recompile's memory.
-* The other 3D scenes (metaballs, the objects of the first and last swirl, tv, flesh) still use the older approximate engine (`web/js/engine.js`).
-* First swirl (128.6-132.8 s): the background grid is exact (equal to the original's memory on the 29 frames compared); the morph object on it is not.
+* The other 3D scenes (metaballs, the object of the last swirl, tv, flesh) still use the older approximate engine (`web/js/engine.js`).
 * Photo grids: camera equal on 137 of 137 calls; 164 of 730,210 grid values differ slightly (JavaScript doubles against the x87's 64-bit mantissa); no pixel differs because of it.
 * Values taken from the reference run, not computed: the sprites' random shake and flicker (`jitter.json`), the blur radii (`blur.json`), the state of the random generator at each particle and row-shake call (`pseeds.json`), and in the scenes not yet exact the light, flare and particle data. The original seeds its random generator from the clock.
 * Script records take effect on the reference run's 7-tick grid, up to 86 ms later than on a machine that draws every tick. The photo background advances once per 7 ticks (10 steps a second), as before.

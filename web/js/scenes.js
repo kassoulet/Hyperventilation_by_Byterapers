@@ -323,7 +323,7 @@ export function lavaTunnel(d,R,T){
         fb[o]=0xff000000|((((P[ti*3+2]*row)>>6)&255)<<16)|((((P[ti*3+1]*row)>>6)&255)<<8)|(((P[ti*3]*row)>>6)&255);cu+=su;cv+=sv;cs+=ss;}
     }}
 }
-// ---- first swirl scene (128.6-132.8 s): callback 0x254a8 = grid 0x2522c (two attractors, same field as the lava tunnel's) -> cell filler -> shade; morph.3ds object on top
+// ---- first swirl scene (128.6-132.8 s): callback 0x254a8 = grid 0x2522c (two attractors, same field as the lava tunnel's) -> cell filler -> shade; the morph.3ds object goes on top (port/scenes.js)
 const SW1={fx:0.0212,fy:0.0301,px:1300,py:1030,lag0:40,lag1:20,amp:40,mx:160,my:100,s0:0.02,a0:150,b0:-150,s1:0.03,a1:180,b1:-140,k:16777216,r0:500,r1:200,kf:1/14000};   // 0x101c82-0x101cf6, 0x106614-0x106620
 export function swirl1Grid(T){
   const F=Math.fround,cos=Math.cos,PI=Math.PI,w1=c(F(SW1.fx)*PI),w2=c(F(SW1.fy)*PI),at=(ph,lag,w,amp,mid)=>c(c(cos(c(c(c(T+ph)+lag)*w))*amp)+mid);
@@ -353,7 +353,6 @@ function fillShaded(R,g,sh,td,shift){
 }
 export function swirl1(d,R,T){
   const G=swirl1Grid(T);fillShaded(R,G.g,G.sh,d.tex['fil'].d,7);
-  const {S}=S3(d,'morph');S.pose(T);const cam=S.camera('Camera01',T);if(cam){cam.focal=cam.pfocal;drawScene(R,S,cam,d.mats('morph'),{frame:T,t:128.6+T/70,cull:false,unlit:true});}
 }
 // ---- iso-surface scene #2 (172-185.8 s): callbacks 0x23814 (init), 0x239bc (render), 0x23ac0 (sampler); textures metamap0 / metaenv0 / bump.png
 // 10 balls rise/fall along y by a per-frame speed and re-enter at +-1000 with a new random (x,z) (rand() = Watcom LCG, srand(time()) in the original -> the sequence below is just one valid one).

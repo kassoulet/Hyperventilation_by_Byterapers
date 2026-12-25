@@ -329,7 +329,12 @@ in the 3DS files are emitters (<code>bePARTICLE_SYSTEM</code>, sprite
 draw <code>glow.png</code>/<code>lens.png</code> flares.</li>
 <li><strong>Morphing</strong>: <code>morph.3ds</code> (3 targets of 164
 vertices) and <code>morph2.3ds</code> (3 x 130) are interpolated between
-objects (strings "Cannot find morph object").</li>
+objects (strings "Cannot find morph object"). A key of the morph track
+names the object whose shape is reached at that frame; in between,
+<code>0x46a38</code> mixes the positions and vertex normals of the two
+objects with the eased time, makes the normals unit length again with
+the table inverse square root, and computes a new plane for every face
+(<code>0x32b30</code>).</li>
 <li><strong>Metaballs / iso-surfaces</strong> (100.7-114.9 s):
 <code>meta1.3ds</code> is only a placeholder node + camera; the surface
 is generated every frame (class at 0x36914..0x37da4, textures
@@ -1617,11 +1622,11 @@ running under emulation, every 5 s) and
 <code>shots/contact_port.png</code> (the port) and the side-by-side
 <code>shots/compare_all.png</code> (left = port, right = original). Mean
 absolute error of the first version over those 37 frames: 50.9 / 255;
-today the normal player is at 2.48 / 255 over all 1858 displayed frames,
-1359 of them exact (README): the structure (scene order, timing,
+today the normal player is at 2.45 / 255 over all 1858 displayed frames,
+1402 of them exact (README): the structure (scene order, timing,
 sprites, camera paths, objects) matches; eleven scenes are exact; the
-metaballs, tv and flesh scenes and the objects over two of the swirls
-are only approximations.</p>
+metaballs, tv and flesh scenes and the object over the last swirl are
+only approximations.</p>
 <h3 id="halftone-scene-1369-1398-s---fully-reversed">Halftone scene
 (136.9-139.8 s) - fully reversed</h3>
 <p>Two 41x26 vertex layers (<code>mefis</code>, <code>forcemao</code>)

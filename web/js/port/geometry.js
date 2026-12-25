@@ -26,7 +26,7 @@ export const transform=(m,p)=>[row(m,0,p[0],p[1],p[2]),row(m,1,p[0],p[1],p[2]),r
 // built by 0x267d0, here rounded to nearest
 const invSqrtTable=new Int32Array(4096),sqrtTable=new Int32Array(4096);
 for(let i=0;i<4096;i++){const x=(1+(i&0x7ff)/2048)*(i&0x800?1:2);f32[0]=1/Math.sqrt(x);invSqrtTable[i]=(i32[0]-0x3f800000&0x7f800000)|(i32[0]&0x7fffff);f32[0]=Math.sqrt(x);sqrtTable[i]=i32[0]&0x7fffff;}
-function invSqrtFast(x){f32[0]=x;const b=i32[0];i32[0]=((-((b+b-0x7f000000)&0xfe000000)>>2)+0x3f800000+invSqrtTable[(b&0xfff000)>>12])&0x7fffffff;return f32[0];}
+export function invSqrtFast(x){f32[0]=x;const b=i32[0];i32[0]=((-((b+b-0x7f000000)&0xfe000000)>>2)+0x3f800000+invSqrtTable[(b&0xfff000)>>12])&0x7fffffff;return f32[0];}
 function sqrtFast(x){f32[0]=x;const b=i32[0];i32[0]=((((b+b-0x7f000000)|0)>>2)+0x3f800000&0x7f800000)|sqrtTable[(b&0xfff000)>>12];return f32[0];}
 
 export class Engine3D{

@@ -2,7 +2,7 @@
 // meshes for geometry.js, cameras and lights at a frame number. Axes are (x, z, y) of the file. Rounding as the original's x87 (fp.js); sin, cos and atan2 are not rounded there.
 import {add,sub,mul,div,sqrt} from './fp.js';
 import {chop} from './clock.js';
-import {matMul} from './geometry.js';
+import {matMul,invSqrtFast} from './geometry.js';
 const swap=([x,y,z])=>[x,z,y];
 const dot3=(a,x,b,y,c,z)=>add(add(mul(a,x),mul(b,y)),mul(c,z));
 const dot4=(a,b)=>add(dot3(a[0],b[0],a[1],b[1],a[2],b[2]),mul(a[3],b[3]));
@@ -119,6 +119,20 @@ function setPivot(mesh,pivot){                                              // 0
   for(let i=0;i<mesh.nv;i++){const v=[0,1,2].map(k=>mesh.pos[i*3+k]=sub(mesh.pos[i*3+k],p[k]));for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}r2=Math.max(r2,dot3(v[0],v[0],v[1],v[1],v[2],v[2]));}
   mesh.radius=sqrt(r2);mesh.box=new Float32Array(24);for(let i=0;i<8;i++)for(let k=0;k<3;k++)mesh.box[i*3+k]=(i>>k)&1?hi[k]:lo[k];
 }
+// Shape between two meshes with the same faces (0x46a38): positions and normals mixed, normals made unit length again with the table root, a new plane for every face (0x32b30).
+function mixMeshes(out,A,B,t){
+  const {pos,nrm,faces,plane}=out,mix=(a,b)=>add(mul(sub(b,a),t),a);
+  for(let i=0;i<pos.length;i++){pos[i]=mix(A.pos[i],B.pos[i]);nrm[i]=mix(A.nrm[i],B.nrm[i]);}
+  for(let i=0;i<nrm.length;i+=3){const x=nrm[i],y=nrm[i+1],z=nrm[i+2],k=invSqrtFast(dot3(y,y,x,x,z,z));nrm[i]=mul(x,k);nrm[i+1]=mul(y,k);nrm[i+2]=mul(z,k);}
+  for(let f=0;f<out.nf;f++){
+    const a=faces[f*3]*3,b=faces[f*3+1]*3,c=faces[f*3+2]*3;
+    const ex=sub(pos[b],pos[a]),ey=sub(pos[b+1],pos[a+1]),ez=sub(pos[b+2],pos[a+2]),fx=sub(pos[c],pos[b]),fy=sub(pos[c+1],pos[b+1]),fz=sub(pos[c+2],pos[b+2]);
+    const nx=-sub(mul(ey,fz),mul(ez,fy)),ny=-sub(mul(ez,fx),mul(ex,fz)),nz=-sub(mul(ex,fy),mul(ey,fx)),k=invSqrtFast(dot3(nx,nx,ny,ny,nz,nz)),x=mul(nx,k),y=mul(ny,k),z=mul(nz,k),d=dot3(y,pos[a+1],x,pos[a],z,pos[a+2]);
+    plane[f*4]=x;plane[f*4+1]=y;plane[f*4+2]=z;plane[f*4+3]=d;
+  }
+}
+// 0x32824; the copy forgets which faces are coplanar
+const copyMesh=m=>({...m,coplanar:new Uint8Array(m.nf),pos:m.pos.slice(),nrm:m.nrm.slice(),plane:m.plane.slice()});
 // ---------------------------------------------------------------- scene
 const NODE=0xB002,CAMERA=0xB003,TARGET=0xB004,LIGHT=0xB005,DEG=Math.PI/180;
 const keyed=(track,conv,flags)=>{const K=track.map(k=>({f:k.f,t:k.t,c:k.c,b:k.b,ei:k.ei,eo:k.eo,v:conv(k.v)}));K.flags=flags===undefined?track.flags:flags;K.wrap=(track.flags&3)!==0;return K;};
@@ -141,6 +155,10 @@ export class OriginalScene{
         ids.set(n.id,node);const parent=ids.get(n.parent);if(n.parent>=0&&n.parent!==0xffff&&parent){node.parent=parent;parent.children.unshift(node);}else this.nodes.unshift(node);}   // newest first
     }
     this.meshes=objects;
+    // morph tracks (0x2f580): key = frame and name of the object whose shape is reached there; the node's own mesh is kept as one of the shapes
+    for(const n of sc.nodes)if(n.morph&&objects[n.name]){
+      const own=objects[n.name].mesh,keys=n.morph.map(k=>({f:k.f,ei:k.ein,eo:k.eout,mesh:k.name===n.name?own:objects[k.name].mesh}));keys.wrap=(n.morph.flags&3)!==0;
+      objects[n.name].morph=keys;objects[n.name].mesh=copyMesh(own);}
     this.ambient=sc.ambient.map(c=>chop(c));
     this.cameras={};for(const n of sc.nodes)if(n.type===CAMERA){const t=sc.nodes.find(k=>k.type===TARGET&&k.name===n.name);this.cameras[n.name]={pos:vectorTrack(n.pos),target:vectorTrack(t.pos),roll:scalarTrack(n.roll,n.pos.length),fov:scalarTrack(n.fov,n.pos.length),far:sc.cams[n.name].far};}
   }
@@ -151,7 +169,8 @@ export class OriginalScene{
     const visit=n=>{
       if(!n.mesh)state.set(n,this.lightAt(n,frame));
       else{if(n.locked){n.matrix.set(n.mesh.rest);n.matrix.set(engine.camera.pos,9);}   // stays around the camera, as it was modelled (0x4a93b)
-        else{if(n.pos)n.matrix.set(evalTrack(n.pos,frame),9);if(n.rot)quatMatrix(evalRotation(n.rot,frame),n.matrix);if(n.parent)n.matrix=matMul(n.parent.matrix,n.matrix);}
+        else{if(n.pos)n.matrix.set(evalTrack(n.pos,frame),9);if(n.rot)quatMatrix(evalRotation(n.rot,frame),n.matrix);if(n.morph){const s=segment(n.morph,frame);if(!s.k)mixMeshes(n.mesh,s.a.mesh,s.b.mesh,s.t);}   // 0x39c10
+          if(n.parent)n.matrix=matMul(n.parent.matrix,n.matrix);}
         if(!n.hidden)engine.drawMesh(n.mesh,n.matrix,newest.map(L=>state.get(L)),n);}
       n.children.forEach(visit);};
     this.nodes.forEach(visit);

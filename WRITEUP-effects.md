@@ -58,7 +58,7 @@ Classes seen through RTTI strings: `beSCENE, beCAMERA, beLIGHT, beMESH, beSPLINE
 * **Texture mappers** (see asm snippets 1-3): paletted 256-wide textures with 16-pixel perspective sub-spans, per-channel Gouraud through a 64 KB shade LUT, 32-bit
   texel variants, environment mapping (materials with a reflection map: `MOYKYENV`, `ENVGREEN`, `MORENV`, `BALL.PNG`...) and bump mapping (`MORBUMP`, `bump.png`, material MORFFI), selected by self-modified code.
 * **Particles**: lights named `particle00..03` in the 3DS files are emitters (`bePARTICLE_SYSTEM`, sprite `particle.png`, rand()-driven spread, per-tick spawn at 0x1e8e8); `glow`/`flash`/`flare` lights draw `glow.png`/`lens.png` flares.
-* **Morphing**: `morph.3ds` (3 targets of 164 vertices) and `morph2.3ds` (3 x 130) are interpolated between objects (strings "Cannot find morph object").
+* **Morphing**: `morph.3ds` (3 targets of 164 vertices) and `morph2.3ds` (3 x 130) are interpolated between objects (strings "Cannot find morph object"). A key of the morph track names the object whose shape is reached at that frame; in between, `0x46a38` mixes the positions and vertex normals of the two objects with the eased time, makes the normals unit length again with the table inverse square root, and computes a new plane for every face (`0x32b30`).
 * **Metaballs / iso-surfaces** (100.7-114.9 s): `meta1.3ds` is only a placeholder node + camera; the surface is generated every frame (class at 0x36914..0x37da4, textures `isomap.png`/`envi2.png`). Ported 1:1:
   5 balls, each position `0.4*360*(sin a1, cos a2, sin a3)` with three 10-bit phases A,B,C advancing by `speed*ticks` (speeds `[1,4,-2,3,5]`, `[1,-4,-3,4,-2]`, B==C), `a1=A+B+C`, `a2=A+C`, `a3=B-C/2`;
   field = Wyvill soft object `1-4/9(r/R)^6+17/9(r/R)^4-22/9(r/R)^2` (R=198, zero beyond), summed on a 17^3 grid (step 45, extent +-360), iso level 0.12, marching cubes (the
@@ -325,8 +325,8 @@ Two more 3DS files are not loaded: `3DS.BAK` (offset 94904, 20713 bytes) and `PA
 
 ## 6. Port vs original
 `shots/contact_original.png` (frames of the original running under emulation, every 5 s) and `shots/contact_port.png` (the port) and the side-by-side `shots/compare_all.png`
-(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 2.48 / 255 over all 1858 displayed frames, 1359 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; eleven scenes are exact;
-the metaballs, tv and flesh scenes and the objects over two of the swirls are only approximations.
+(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 2.45 / 255 over all 1858 displayed frames, 1402 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; eleven scenes are exact;
+the metaballs, tv and flesh scenes and the object over the last swirl are only approximations.
 
 
 ### Halftone scene (136.9-139.8 s) - fully reversed
