@@ -1080,9 +1080,14 @@ angle and a roll by a step that grows with the scene tick, then looks at
 a point 200 below. This part runs at 24-bit precision rounded toward
 zero, the ray loop at 64-bit precision (control word
 <code>|0x300</code>) with truncated float32 stores.</li>
-<li><strong>Accuracy.</strong> The camera equals the original's on all
-137 calls; 164 of 730,210 grid values differ slightly; all 137 displayed
-frames of the scene have 0 differing pixels.</li>
+<li><strong>Accuracy.</strong> The coefficients and roots are stored as
+doubles, and that store rounds toward zero as well. JavaScript rounds to
+the nearest, which for a few rays moved the hit point far enough to
+change a colour; <code>web/js/port/x87ext.js</code> therefore carries
+each value as a pair of doubles and rounds it at the store. The camera
+equals the original's on all 137 calls; 109 of 730,210 grid values still
+differ slightly; all 137 displayed frames of the scene have 0 differing
+pixels.</li>
 <li><strong>Rendering.</strong> Both layers go through the cell filler
 <code>0x34db4</code> and are added by <code>0x351ef</code>: per channel
 <code>(c1*s&gt;&gt;7) + (c2*s&gt;&gt;7)</code>, <code>s</code> = shade

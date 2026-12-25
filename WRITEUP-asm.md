@@ -386,7 +386,7 @@ An earlier version ran the original's grid builder transpiled instruction by ins
 
 - **Surface.** The rays hit the inside of `1e-5*y^4 - x^2 - z^2 + 64 = 0`, a hole that widens up and down. Along a ray this is a quartic in the distance; `0x357f8` solves it with Ferrari's method through one root of the resolvent cubic (`0x355c4`, Cardano or three cosines), `0x35548` solves quadratics. The background layer is a plain direction map at distance 500.
 - **Camera** (`0x20bc4`, `0x322dc`, `0x30244`): each call moves the height, the radius, a 10-bit angle and a roll by a step that grows with the scene tick, then looks at a point 200 below. This part runs at 24-bit precision rounded toward zero, the ray loop at 64-bit precision (control word `|0x300`) with truncated float32 stores.
-- **Accuracy.** The camera equals the original's on all 137 calls; 164 of 730,210 grid values differ slightly; all 137 displayed frames of the scene have 0 differing pixels.
+- **Accuracy.** The coefficients and roots are stored as doubles, and that store rounds toward zero as well. JavaScript rounds to the nearest, which for a few rays moved the hit point far enough to change a colour; `web/js/port/x87ext.js` therefore carries each value as a pair of doubles and rounds it at the store. The camera equals the original's on all 137 calls; 109 of 730,210 grid values still differ slightly; all 137 displayed frames of the scene have 0 differing pixels.
 - **Rendering.** Both layers go through the cell filler `0x34db4` and are added by `0x351ef`: per channel `(c1*s>>7) + (c2*s>>7)`, `s` = shade interpolated inside each 8x8 cell.
 
 ## 29. Blob scene clock (callback 0x24bac, 58.2-72.55 s)

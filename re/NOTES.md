@@ -118,3 +118,10 @@ Measured (pace.mjs now also counts pictures that really changed): gaps over 40 m
 Particles: a seek replayed all calls since the start of the scene, at step 1 828 ms at 185 s. Now `replay()` moves each living particle from its birth in one go: 99 ms (default 190 -> 34 ms). No checkpoints are kept any more. The dust (life 900 ticks) stays the most expensive: 215 ms at 100 s, in node.
 Tried and dropped: colouring only the needed rows of a left-out tv picture (12.8 -> 12.1 ms for two ticks).
 Pace: table in README. The machine was loaded by other programs.
+
+# Session 2026-12-25 (15): the two frames of the photos
+Grids of the recompile dumped for every tick of the 1-tick run (0x122998, 0x124ae8, 0x1218f0; 5,132,790 values): 980 differed in 356 frames, nearly all by one step. At tick 8040 grid point 966 was far off in all three (brightness 190534656 against 189976320): the 6 pixels.
+Cause: 0x357f8 / 0x355c4 / 0x35548 store every coefficient with `fstp qword` under control word 0x1f7f, that is 53 bits toward zero. The port had plain JavaScript doubles (nearest). Now `port/x87ext.js`: value and rest, rounded at the store. Result 680 values, 8040 and 8368 exact. The original's rounding to 64 bits within a formula is left out.
+The rest comes from the cube roots (pow at 0x39eca). The recompile and Unicorn take fyl2x and f2xm1 through host doubles, a real x87 does not. Test: a 32-bit program that maps the image and calls 0x357f8 on the CPU of this machine, 2281 quartics of calls 4 to 6: the solver of the recompile equal on 445, the port with the emulator's way of pow on 424, the port with a cube root good to more than 64 bits on 1585. The last one is used; every reference picture of the scene is still exact.
+Grid of one frame 0.7 -> 4.8 ms in node.
+Checked: 7 ticks 1858/1858 (test mode too), 5 ticks 2601/2602, 1 tick 13003/13006 with both generator states. Left: 11805 (5 ticks), 11343, 11801, 11802 (1 tick), all the pixel behind the picture in the tv scene.
