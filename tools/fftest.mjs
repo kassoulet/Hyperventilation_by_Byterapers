@@ -30,7 +30,7 @@ await send('session.new', { capabilities: {} }); await send('session.subscribe',
 const ctx = (await send('browsingContext.getTree')).result.contexts[0].context, nav = u => send('browsingContext.navigate', { context: ctx, url: u, wait: 'complete' });
 const ev = async e => { const r = await send('script.evaluate', { expression: e, target: { context: ctx }, awaitPromise: true, resultOwnership: 'none' }); if (r.result?.type === 'exception') console.log('exception', r.result.exceptionDetails.text); return r.result?.result?.value; };
 const ready = async () => { for (let i = 0; i < 120; i++) { if (await ev('window.demoReady') === true) return true; await sleep(250); } return false; };
-for (const p of ['', 'viewer3d.html', 'writeups/WRITEUP-effects.html', 'writeups/WRITEUP-asm.html']) {
+for (const p of ['', 'about.html', 'porting.html', 'viewer3d.html', 'writeups/WRITEUP-effects.html', 'writeups/WRITEUP-asm.html']) {
   const http = await fetch(url + p).then(x => x.status).catch(() => 0); check(http === 200, `${p || 'index'}: HTTP ${http}`); await nav(url + p); if (!p) await ready();
   // the 3D viewer fetches its meshes after the load event; leaving the page before that ends makes Firefox report "NetworkError when attempting to fetch resource"
   if (p === 'viewer3d.html') { let n = 0; for (let i = 0; i < 80 && !(n = await ev("document.getElementById('scene').options.length")); i++) await sleep(250); check(n > 0, `viewer3d.html: ${n} scenes loaded`); }

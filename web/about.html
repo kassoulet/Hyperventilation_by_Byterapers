@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hyperventilation - the original demo</title>
+<meta name="description" content="Hyperventilation by Byterapers (Remedy 98): credits, NFO, files and how the DOS original is built.">
+<link rel="stylesheet" href="site.css">
+<style>figure img{image-rendering:pixelated}</style>
+</head><body>
+<nav class="site"><span class="brand">HYPERVENTILATION</span><a href="index.html">Player</a><a class="on" href="about.html">The demo</a><a href="porting.html">How it was ported</a><a href="writeups/WRITEUP-effects.html">Effects write-up</a><a href="writeups/WRITEUP-asm.html">Asm write-up</a><a href="viewer3d.html">3D scenes</a><a href="https://github.com/kassoulet/Hyperventilation_by_Byterapers">Source</a></nav>
+<main class="doc">
+<h1>HYPERVENTILATION</h1>
+<p class="lead">Byterapers - Remedy '98, Sweden - DOS demo, true colour, 320x240 - <a href="index.html">watch it</a></p>
+<p>Hyperventilation is a PC demo of three minutes by the group <b>Byterapers</b>, "(B)" for short. The NFO calls it "our 4th demo [...] since pc platform was captured". It says the demo was first meant for the party Abduction '98, and that the group then decided to wait, "disain this baby a little bit more and show it to the public at Remedy 98, Sweden". The placing is not in the files, so it is not given here.</p>
+<p>The demo cuts between software-rendered 3D rooms and creatures, distortion tunnels, photographs, and lyrics on label tape that shake with the music. One credit strip in the tv scene reads "ABBA LOVE".</p>
+<figure><img src="assets/site/t138.webp" alt="lyrics on label tape over a golden halftone swirl" width="320" height="240"><figcaption>2:18, drawn by the port: one of the swirl scenes.</figcaption></figure>
+<h2>Credits</h2>
+<table>
+<tr><td>code</td><td>Mr.Sex, Gurdan</td></tr>
+<tr><td>visuals</td><td>Mistral, Mike, Jate</td></tr>
+<tr><td>music</td><td>Yolk &amp; Legend / CNCD</td></tr>
+<tr><td>sound system</td><td>MIDAS Sound System by Sahara Surfers, copyright 1997, 1998 Housemarque Inc.</td></tr>
+<tr><td>DOS extender</td><td>PMODE/W by Thomas Pytel and Charles Scheffold</td></tr>
+</table>
+<p>All from the NFO. The demo shows the names itself, one strip after the other, in the scene with the television sets:</p>
+<figure><img src="assets/site/t165.webp" alt="the names Mr.Sex and Gurdan over a dark room with television sets" width="320" height="240"><figcaption>2:45, drawn by the port: the credits, repeated on the screens in the room.</figcaption></figure>
+<h2>The archive</h2>
+<table><tr><th>file</th><th>what it is</th></tr>
+<tr><td><code>HYPER.exe</code></td><td>the demo (276 KB, packed): a 32-bit Watcom C++ program under PMODE/W 1.33</td></tr>
+<tr><td><code>Hyper.dat</code></td><td>3.3 MB, 104 files stored one after the other without compression of their own: PNG pictures and 3D Studio (<code>.3DS</code>) scenes</td></tr>
+<tr><td><code>Hypermmx.xm</code></td><td>the music (1 MB), a FastTracker 2 module: 52 orders, 189.5 seconds</td></tr>
+<tr><td><code>hyper.nfo</code>, <code>File_id.diz</code></td><td>the text below, and the description for bulletin boards</td></tr>
+</table>
+<h2>What it needed to run</h2>
+<p>The files give no list of requirements. What the program itself asks for:</p>
+<ul>
+<li>DOS on a 386 or better; without one PMODE/W stops with "80386+ Not Detected!".</li>
+<li>A graphics card with VESA VBE 2.0. Without it the demo stops with "perkele! (Requires VBE 2.0)". A menu at the start offers 320x240 in 32, 24, 16 or 15 bits per pixel, and "S. Top secret videomode", which on an ordinary card answers "Cannot find secret mode! (maybe it's too secret)".</li>
+<li>A sound card known to MIDAS is found by itself, or chosen with <code>-c</code>; "No Sound" is one of the choices.</li>
+</ul>
+<p>How fast a machine it takes to run smoothly is not stated, and was not measured here.</p>
+<h2>How the original is built</h2>
+<h3>A script driven by the music</h3>
+<p>The whole demo is one table of 168 records. Each has a position in the song (order and row), a function to call and its arguments: install a scene, start or stop a sprite, fade, flash, blur on the beat. A second table describes the 43 pictures and lyric strips.</p>
+<h3>A 3D engine for true colour</h3>
+<p>The engine loads 3D Studio files with their cameras, lights and key frames, lights every vertex in colour, and fills polygons with texture, environment and bump maps, 16 pixels per perspective division. The metaballs and the last creature are surfaces computed anew for every frame. The picture is 320x200, centred in the 320x240 mode with black bars of 20 lines.</p>
+<figure><img src="assets/site/t106.webp" alt="a blue blob next to a photo of a person in an orange sweater" width="320" height="240"><figcaption>1:46, drawn by the port: the metaballs.</figcaption></figure><figure><img src="assets/site/t146.webp" alt="two red golf-ball like spheres over a pink photo" width="320" height="240"><figcaption>2:26, drawn by the port: environment and bump mapping on two balls.</figcaption></figure>
+<h3>The frame rate is part of the picture</h3>
+<p>Some things advance with time, others once per frame: the balls inside the last creature, the shaking of the lyrics, the trail of the pictures that are fed back into the next one. The demo therefore looked different on a slow and on a fast PC. The <a href="porting.html#limits">porting page</a> says what that means for the port.</p>
+<h2>hyper.nfo</h2>
+<p>The first part as shipped. The rest is left out here: the contact list, because it holds private addresses, and the history of the group.</p>
+<pre class="ascii">                                 (B)
+
+        . Byterapers Inc .  HYPERVENTILATION  . Remedy &#x27;98 .
+
+
+
+
+        Hyperventilation - from the poisoned veins of byterapers
+        boys and girls. Our 4th demo blah blah blah since pc
+        platform was captured. Overall number of 64/amiga/pc
+        prods is classified information and given need-to-know
+        basis.
+
+        Originally we planned to release this demo at Abd98 since
+        we have some nice results from previus abdus but after some
+        serious hassle and bad memories about abduction prizes,
+        we decided to wait, disain this baby a little bit more
+        and show it to the public at Remedy 98, Sweden.
+
+
+        .  Code       .  Mr.Sex Gurdan
+        .  Visuals    .  Mistral Mike Jate
+        .  Musical    .  Yolk &amp; Legend / CNCD
+
+
+        MIDAS Sound System by Sahara Surfers
+        Copyright 1997,1998 Housemarque Inc.
+
+        Pmode/W by Thomas Pytel and Charles Scheffold
+
+
+        .  komplex orange coma halcyon jamm.R ddg HiRMU paragon  .
+        .  cncd doomsday eufrosyne cokers tpolm haujobb ja muut  .
+
+
+        .  Blah Blah  .</pre>
+</main>
+</body></html>
