@@ -9,9 +9,9 @@ const GREY=4,SUBTRACT=8;  // blitter flags (+0x18 of the sprite record); GREY: t
 // mix two pixels: (a*(255-k)>>8)+(b*k>>8) per channel, as the 256x256 table 0x15a218 gives it
 function mix(p,q,k){const i=255-k;
   return 0xff000000|((((p>>16)&255)*i>>8)+(((q>>16)&255)*k>>8))<<16|((((p>>8)&255)*i>>8)+(((q>>8)&255)*k>>8))<<8|(((p&255)*i>>8)+((q&255)*k>>8));}
-// full-viewport photo at constant opacity k (0x35e4c); 0 and 255 are handled by the fade callbacks: nothing / plain copy
-export function blendPhoto(fb,photo,k){
-  if(k<=0)return;for(let i=0,o=VY*W;i<W*VH;i++,o++)fb[o]=k>=255?photo[i]|0xff000000:mix(fb[o],photo[i],k);}
+// full-viewport photo at constant opacity k (0x35e4c). A fade copies the photo when it is complete; a steady photo is always mixed, so white comes out as 254.
+export function blendPhoto(fb,photo,k,steady=false){
+  if(k<=0)return;for(let i=0,o=VY*W;i<W*VH;i++,o++)fb[o]=k>=255&&!steady?photo[i]|0xff000000:mix(fb[o],photo[i],k);}
 // flat colour 0xRRGGBB at opacity k (0x35ebf, solid fill 0x35db5)
 export function blendColour(fb,rgb,k){
   const c=0xff000000|((rgb&255)<<16)|(rgb&0xff00)|((rgb>>16)&255);for(let o=VY*W,e=o+W*VH;o<e;o++)fb[o]=k>=255?c:mix(fb[o],c,k);}
@@ -58,7 +58,7 @@ export function drawLayer(fb,script,tex,T,K,jitter){
   const {nodes,fader}=layerAt(script.events,T,K);
   for(const n of nodes){
     const rec=script.table[n.id],im=tex[rec.img.replace(/\.png$/i,'')];if(!im)continue;
-    if(n.mode!=='show'||rec.kind>=0x10000){blendPhoto(fb,im.d,photoAlpha(n,rec.alpha));continue;}
+    if(n.mode!=='show'||rec.kind>=0x10000){blendPhoto(fb,im.d,photoAlpha(n,rec.alpha),n.mode==='show');continue;}
     let x=centre(rec.x,im.w,W),y=centre(rec.y,im.h,VH),a=rec.alpha;
     if(rec.range){const j=jitter(n.id);if(j){x=j.x;y=j.y;a=mul(add(mul(j.flicker/256,0.2),0.9),a);}}   // 0x22d35, every step rounded down to 24 bits
     drawSprite(fb,im,x,y,rec.kind,rec.flags,a);

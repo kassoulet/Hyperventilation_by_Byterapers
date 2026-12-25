@@ -29,7 +29,7 @@ the music (the real XM through libopenmpt).
 Lighting is now the original's model (reverse engineered from 0x463ec: per-vertex RGB point lights with inner/outer smooth-step range, ambient from the 3DS file, depth fade, 63-level shade LUT, the animated range of the 'flash' lights sampled from the original; see `WRITEUP-effects.md`, `WRITEUP-asm.md` section 10).
 **What "exact" is measured against.** The reference is every frame the original displays in one emulated run: 1858 frames, one per 7 ticks of the 70 Hz timer, on a virtual clock. A static recompile of HYPER.EXE (`re/rc/`, offline only) reproduces the emulator's picture on all 1858 frame boundaries (page 0, 0 differing bytes) and then gives the page that is really shown, because the original flips between three pages. The older reference frames (`re/golden`) read page 0 only, so they are up to two frames old; the earlier figures of this README (5.85 on 37 tuned frames) were measured on those and understated the player's error: against the displayed frames it was 9.07.
 
-**The normal player today: 1440 of 1858 displayed frames with 0 differing pixels, mean error 2.43 / 255** (`node tools/portcmp.mjs SHOWN.bin`; test mode `?test=1` against the page-0 frames: 1438 of 1858, mean 0.93).
+**The normal player today: 1717 of 1858 displayed frames with 0 differing pixels, mean error 1.07 / 255** (`node tools/portcmp.mjs SHOWN.bin`; test mode `?test=1` against the page-0 frames: 1717 of 1858, mean 0.27).
 
 | Scene | From (s) | Exact frames | Mean error /255 | Before (2026-12-24) | Worst frame |
 |---|---|---|---|---|---|
@@ -42,26 +42,27 @@ Lighting is now the original's model (reverse engineered from 0x463ec: per-verte
 | piikit | 83.1 | 35 / 35 | 0.000 | 1.304 | - |
 | hallu2 | 86.6 | 71 / 71 | 0.000 | 3.016 | - |
 | piikit2 | 93.7 | 70 / 70 | 0.000 | 3.132 | - |
-| metaballs | 100.7 | 3 / 142 | 9.037 | 12.333 | 35.41 at 114.4 s |
+| metaballs | 100.7 | 142 / 142 | 0.000 | 12.333 | - |
 | photos | 114.9 | 137 / 137 | 0.000 | 8.042 | - |
 | swirl | 128.6 | 152 / 152 | 0.000 | 18.482 | - |
 | balls | 143.8 | 140 / 140 | 0.000 | 16.368 | - |
 | tv | 157.8 | 2 / 141 | 13.877 | 15.014 | 22.93 at 170.6 s |
 | (gap) | 171.9 | 0 / 1 | 14.722 | 13.337 | 14.72 at 171.9 s |
-| flesh | 172.0 | 0 / 138 | 9.155 | 11.359 | 15.24 at 174.8 s |
-| end | 185.8 | 0 / 1 | 0.807 | 43.307 | 0.81 at 185.8 s |
+| flesh | 172.0 | 137 / 138 | 0.094 | 11.359 | 12.93 at 172.0 s |
+| end | 185.8 | 1 / 1 | 0.000 | 43.307 | - |
 
-* Exact, every frame of the scene: space (0-30 s), lava tunnel, room, portrait, blob, both hallu scenes and both spikes rooms (piikit), the photos, all parts of the swirl scene with their morphing objects, both runs of the halftone and the balls, with their sprites, fades, flash, beat blur, row shake, particles and lens flares.
+* Exact, every frame of the scene: space (0-30 s), lava tunnel, room, portrait, blob, both hallu scenes and both spikes rooms (piikit), the photos, all parts of the swirl scene with their morphing objects, both runs of the halftone and the balls, the metaballs and the flesh scene up to the end, with their sprites, fades, flash, beat blur, row shake, particles and lens flares.
 * These 3D scenes run on `web/js/port/scene3d.js` (3DS file to world), `geometry.js` (transform, clipping, lighting, polygon order), `raster3d.js` (span mappers) and `flares.js`/`particles.js`, written after the listing with the original's rounding. `re/rc/enginetest.mjs` and `re/rc/scenetest.mjs` compare the stages with the recompile's memory.
-* The other 3D scenes (metaballs, tv, flesh) still use the older approximate engine (`web/js/engine.js`).
+* The metaballs and the flesh are surfaces built anew for every picture (`isosurface.js`). At six ticks (7070, 7350, 8001, 12047, 12103, 12803) the density values, vertices, normals, texture coordinates, faces and planes equal the recompile's memory, 0 different.
+* The tv scene still uses the older approximate engine (`web/js/engine.js`); so do the frames at 171.9 and 172.0 s, which belong to it.
 * Photo grids: camera equal on 137 of 137 calls; 164 of 730,210 grid values differ slightly (JavaScript doubles against the x87's 64-bit mantissa); no pixel differs because of it.
-* Values taken from the reference run, not computed: the sprites' random shake and flicker (`jitter.json`), the blur radii (`blur.json`), the state of the random generator at each particle and row-shake call (`pseeds.json`), and in the scenes not yet exact the light, flare and particle data. The original seeds its random generator from the clock.
+* Values taken from the reference run, not computed: the sprites' random shake and flicker (`jitter.json`), the blur radii (`blur.json`), the state of the random generator at each particle and row-shake call (`pseeds.json`, `pseeds_flesh.json`), the places where the balls of the flesh scene start and come back (`isoballs.json`), and in the tv scene the light, flare and particle data. The original seeds its random generator from the clock.
 * Script records take effect on the reference run's 7-tick grid, up to 86 ms later than on a machine that draws every tick. The photo background advances once per 7 ticks (10 steps a second), as before.
 * Values read from the original's memory or setup code, not from the data files: the haze of the room (colour 0x612b44, share 0.1 to 1), the multiplier and flare flag of the hallu spark lights.
 * Pace in headless Firefox (`node tools/pace.mjs`, 21 spots, 3 s each, this machine, with other jobs running): 55 to 61 refreshes a second everywhere except the tv scene, which reaches 35 to 40 (median gap 25 to 28 ms, 95% under 36 ms, 0 to 4 of about 112 gaps over 40 ms). Before 2026-12-25 the first spikes room ran at 29 refreshes a second with gaps up to 99 ms and the second at 20 with a median gap of 60 ms.
 * The spikes rooms add the picture shown 7 ticks earlier to the new one, so every frame depends on a chain of earlier ones. The player draws the frame of the current tick on each screen refresh, keeps the last pictures, and also paints the ticks the display skipped, because they are needed 7 ticks later. After a seek there is nothing to keep: the first seven pictures each paint their chain of eight, about 0.05 to 0.07 s each, so the first half second after a seek into these rooms is not smooth.
 
-**Approximated:** the 3D picture of the scenes not listed as exact. Environment/bump mapping is my own formulation; particles/flares are additive sprites; metaballs are the original's real 3D iso-surface (5 Wyvill balls, 17^3 grid, marching cubes with the original's table) but shaded with my own texture+env blend, without the translucent depth-sorted passes and blur; tv and flesh scenes use guessed cameras/time offsets (flesh shape is not what the original shows); morph objects are interpolated linearly between targets (3DS track 0xB026); the yellow ball around 60-72 s uses dmoykk2. Scene windows after 100 s come from the script + frames, not the render-callback trace. TCB tangents are not normalised exactly like lib3ds; back-face culling is a guess for several files. The tv (t1 171.9) and flesh (t0 172.0) scenes leave a 0.1 s gap, not checked against the original.
+**Approximated:** the tv scene (157.8-172 s): its lighting, environment mapping and particle drawing are my own formulation and its time offset is a guess.
 Known gaps: no text-mode menu, timing of lyric strip animation. Sound is not emulated in the harness (No-Sound device forced; the 70 Hz timer and MIDAS position are injected), so original frames are ground truth for visuals only.
 
 **Firefox: picture slightly early.** Reading the browser's `AudioContext.outputLatency` can freeze the page for good in Firefox (cause unknown), so since 2026-12-24 the player does not read it there and the picture runs ahead of the sound by the output delay, which is not measured. Headless Firefox, load + Play + seek: 1 of 12 loads froze with the read, 0 of 30 without it.

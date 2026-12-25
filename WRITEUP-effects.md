@@ -64,7 +64,7 @@ Classes seen through RTTI strings: `beSCENE, beCAMERA, beLIGHT, beMESH, beSPLINE
   field = Wyvill soft object `1-4/9(r/R)^6+17/9(r/R)^4-22/9(r/R)^2` (R=198, zero beyond), summed on a 17^3 grid (step 45, extent +-360), iso level 0.12, marching cubes (the
   original's edge/triangle tables are copied to `assets/mc.json`), normals from forward differences, texture coords `4(1+atan2(z,x)/pi)`, `4(1+atan2(z,y)/pi)`. The object is placed by the `meta` node's position track
   driven by music time `(order*64+row-0x740)*10`. The projection was recovered from the emulator's projected vertices (RANSAC DLT): focal 197.58, centre (159.5, 99.5), model space is the 3DS space with y/z swapped.
-  The look (dark translucent blue, depth-of-field blur on some frames) comes from a depth-sorted translucent pass (`[cam+0x3c]=7`, bucket flush 0x2ae88) that is not ported: the port draws z-buffered `0.35*isomap + 0.4*envi2`.
+  The faces are of the material type that averages a texture with an environment picture (0x5ec1c), unlit; the blur on some frames is the flip's beat blur. Port: `web/js/port/isosurface.js`, all 142 frames exact. The original leaves out the last layer of cells on each axis.
 * **2D**: sprites with alpha/additive blending, a global flash/fade-to-colour layer, "writer" strips (lyrics as torn tape labels).
 * **Music**: MIDAS 0.7 reads the XM; position feeds the script.
 
@@ -94,7 +94,7 @@ Everything below was read from the code and checked against the emulator:
   re-entry positions logged from the reference run (`assets/isoballs.json`).
 * **Surface**: same mesher; `[obj+0x184] & 1` selects planar v: u = 4(1+atan2(z,x)/pi), v = 4 + 0.005 y. Normals are the (un-negated) field gradient; env coords u = 0.5(1+n.right), v = 0.5(1-n.up) (0x4b045).
   Mapper: texture + bump-perturbed environment, averaged (see asm section 13); texture palettes are the PNG palettes, no lighting.
-* **Particles** (`isoParticles`): 49 per frame, v = U(-250,250)^3, colour (100,40,25)+-12.8, size 30..35 (x1.02^dt per frame), life 250 ticks, gravity (0,-1,0), additive 16x16 `particle.png` blit with
+* **Particles** (`FOUNTAIN` in `web/js/port/particles.js`): 49 per frame, v = U(-250,250)^3, colour (100,40,25)+-12.8, size 30..35 (x1.02^dt per frame), life 250 ticks, gravity (0,-1,0), air drag 0.001/mass, at most 2000 alive, additive 16x16 `particle.png` blit with
   LUT row `tint>>2` of the second shade table (`min(255, texel*row/32)`), z-tested at the centre pixel against the scene depth.
 * **Start flash**: script command 7 fades from red over 40 ticks counted from the scene's first frame (172.0), applied over the whole frame.
 * The old reference frames are 0-2 frames old, because they read one of the engine's three pages (asm write-up, section 57).
@@ -325,8 +325,8 @@ Two more 3DS files are not loaded: `3DS.BAK` (offset 94904, 20713 bytes) and `PA
 
 ## 6. Port vs original
 `shots/contact_original.png` (frames of the original running under emulation, every 5 s) and `shots/contact_port.png` (the port) and the side-by-side `shots/compare_all.png`
-(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 2.43 / 255 over all 1858 displayed frames, 1440 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; everything is exact except
-the metaballs, tv and flesh scenes, which are only approximations.
+(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 1.07 / 255 over all 1858 displayed frames, 1717 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; everything is exact except
+the tv scene, which is only an approximation.
 
 
 ### Halftone scene (136.9-139.8 s) - fully reversed

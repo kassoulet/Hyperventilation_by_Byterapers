@@ -13,7 +13,7 @@ let FD=0.19;const FD0=()=>window.FD0!==undefined?window.FD0:0.19;const FDTV=0.45
 //   // sprite fades start ~2 frames after the script event (measured: 122.136 event, first alpha step at 122.33)
 const GHOSTS=[[35,10,53,20,3.1],[18,22,53,16,1.9],[52,2,10,24,1.3],[12,50,10,12,0.7],[3,24,27,14,0.34],[33,24,47,32,-0.2],[20,50,10,16,-0.35],[50,3,26,20,-0.9],[5,21,40,28,-1.5],[35,11,20,48,-2.3]];   // r,g,b multiplier, size, position along the axis (0x106b08, stride 0x14)
 // frames of feedback that still show (each halves the light, so eight at most), and pictures remembered while playing
-const FEEDBACK_DEPTH=8,PICTURES=24,WARM_UP=[1,45,60,73,83.1,93,100,130,141,144];
+const FEEDBACK_DEPTH=8,PICTURES=24,WARM_UP=[1,45,60,73,83.1,93,100,102,130,141,144,175];
 export class Demo{
   constructor(){this.pictures=new Map();this.R=new Raster();this.tex={};this.sc3={};this._m={};this.script=null;this.xm=null;this.t=0;this.cv=document.createElement('canvas');this.cv.width=W;this.cv.height=H;this.ctx=this.cv.getContext('2d');this.img=this.ctx.createImageData(W,H);this.u32=new Uint32Array(this.img.data.buffer);}
   async load(progress){
@@ -27,7 +27,8 @@ export class Demo{
     this.mc=await (await fetch(base+'mc.json')).json();   // marching-cubes triangle table of the original (0x109120)
     this.lanim=await (await fetch(base+'lightanim.json')).json();   // animated light ranges sampled from the original
     this.pseeds=await (await fetch(base+'pseeds.json')).json();   // random generator state at every particle emitter call of the reference run
-    setPSeeds(this.pseeds,await (await fetch(base+'pseeds_flesh.json')).json(),await (await fetch(base+'pseeds_tv.json')).json());
+    this.pseeds.flesh=await (await fetch(base+'pseeds_flesh.json')).json();
+    setPSeeds(this.pseeds,await (await fetch(base+'pseeds_tv.json')).json());
     this.jit=new Map((await (await fetch(base+'jitter.json')).json()).map(r=>[r[0]*64+r[1],r]));   // per call (tick/7) and sprite slot: centre (x,y) and rand()%256 of the timed-effect updater 0x22c46-0x22dc3 (jitter rand()%range-range/2 on x and y, alpha flicker 0.9+0.2*r/256), from the emulator
     this.blur=await (await fetch(base+'blur.json')).json();   // radius of the horizontal box blur the original's flip routine applies on the beat (0x43d00), per call
     this.lrec=await (await fetch(base+'lights.json')).json();   // the lighter's light list (colour, position, inner^2, outer^2, multiplier) per frame, from the emulator

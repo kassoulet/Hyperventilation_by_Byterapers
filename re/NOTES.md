@@ -69,3 +69,10 @@ Setup 0x43910 -> mapper 0x5f24c, inner loop 0x5f5b6 = the two-texture mapper wit
 The grid 0x25738 had two faults that showed in 7 of the 38 frames (1 to 12 pixels): start shade is 3145727.0 (0x4147ffff80000000), the port had 3145727.5; `tick*0.06` rounded up to 10.5 in the JS double at tick 175 where the x87 truncates the exact product (now `m()`).
 Result: 139.8-143.7 s all exact, swirl 152/152, balls 140/140; normal 1440/1858, mean 2.432; test mode 1438/1858, 0.926.
 Left: metaballs (100.7 s; the mapper is ready, tick 7350 already has 0 differing pixels with the original's polygon list, so the work is the sampler 0x24698 and mesher 0x3697c), tv (157.8 s, material without texture), flesh (172 s; same mapper as the last swirl).
+
+# Session 2026-12-25 (7): metaballs and flesh
+Dumped the iso objects of both scenes at ticks 7070, 7350, 8001, 12047, 12103, 12803 (field, vertices, faces, planes) and wrote `web/js/port/isosurface.js` from the listing (0x36550, 0x3697c, 0x377fc, samplers 0x24698 and 0x23ac0). First run: everything equal except two flesh ticks with 40 and 59 vertices too many: the cell loops of the mesher stop at n-1, the last layer of each axis is not walked. After that all six ticks have 0 differences in every stage.
+Metaballs: the camera and the place of the node `meta` come from meta1.3ds at (row-0x740)*10 with the row playing when the picture is drawn; 142/142 on the first run.
+Flesh: fixed camera, field of view 78 degrees as `chop(78*pi)*(1/180)`. Sparks: air drag 0.001 (0x1498f4, read in memory; 0.01 in the other emitters), one mass for all (4.1), up to 2000 alive. White end: the steady photo callback 0x22f64 has no copy shortcut, so white is 254. 137/138; the remaining frame at 172.0 s and the one at 171.9 s are drawn before the flesh callback's first call, so they belong to the tv scene. 185.8 s is exact too.
+Result: normal 1717/1858, mean 1.068; test mode 1717/1858, 0.266. 400 random seeks over 7050-8029 and 12048-13005: 0 differing from the sequential run.
+Left: tv (157.8 s) and the two frames after it.

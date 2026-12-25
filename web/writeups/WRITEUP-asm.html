@@ -282,6 +282,9 @@ to make the 3D engine exact</a></li>
 <li><a href="#59-two-textures-in-one-pass-0x43710-0x5e77c-0x5ec1c"
 id="toc-59-two-textures-in-one-pass-0x43710-0x5e77c-0x5ec1c">59. Two
 textures in one pass (0x43710, 0x5e77c, 0x5ec1c)</a></li>
+<li><a href="#60-a-photo-that-is-never-quite-white-0x22f64-0x35e4c"
+id="toc-60-a-photo-that-is-never-quite-white-0x22f64-0x35e4c">60. A
+photo that is never quite white (0x22f64, 0x35e4c)</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -583,8 +586,13 @@ shared) with the routine at 0x377fc:
 forward-difference gradients scaled by <code>[obj+0x1d0]</code>(=1/90),
 renormalised with the table-driven 1/sqrt,
 <code>u=4+4*atan2(z,x)/pi</code> (<code>fpatan</code> at 0x34d8c). Faces
-are 0x38-byte records pointing at the three vertices (reversed
-order).</p>
+are 0x38-byte records pointing at the three vertices (reversed order).
+The cell loops stop at <code>n-1</code>, so the last layer of cells on
+each axis is never walked: a ball that reaches it is cut open. A shared
+vertex keeps the edge direction of the cell that made it first, which
+decides its rounding. The port is
+<code>web/js/port/isosurface.js</code>; its field, vertices, faces and
+planes equal the original's memory at the six ticks checked.</p>
 <h2
 id="13-the-texture--environment-bump-mappers-they-average-they-do-not-add-0x5e77c--0x5ec1c-0x5f5b6">13.
 The texture + environment (+bump) mappers: they average, they do not add
@@ -1121,6 +1129,9 @@ then the original's, not just statistically alike: 82.5 s 20 -&gt; 17,
 77.5 s 10 -&gt; 9. Mean 13.1 -&gt; 12.8/255.</p>
 <h2 id="32-exact-spark-streams-in-the-flesh-scene-172-1858-s">32. Exact
 spark streams in the flesh scene (172-185.8 s)</h2>
+<p><em>The two-call lag below was a side effect of the old references.
+The sparks use the same call as the balls; the emitter is now ported
+with its air drag (0.001) and its limit of 2000 particles.</em></p>
 <p>The spark emitter <code>0x23d48</code> (49 particles per frame, 7
 <code>rand()</code> each) is seeded like the hallu emitters:
 <code>assets/pseeds_flesh.json</code> holds the LCG state before the
@@ -1402,6 +1413,9 @@ old black background). 142.5 s: 12.6 -&gt; 2.0, mean 4.00 -&gt;
 3.71.</p>
 <h2 id="35-metaballs-1007-1149-s-beat-zoom-and-the-ring-clock">35.
 Metaballs (100.7-114.9 s): beat zoom and the ring clock</h2>
+<p><em>The fits below are history: the scene is exact since 2026-12-25,
+with the zoom computed from the flip's counter and the scene tick as the
+only clock.</em></p>
 <ul>
 <li><strong>Beat zoom.</strong> The engine matrix (0x149914) of the
 metaball camera is not constant: at the first call of every blur burst
@@ -1633,6 +1647,9 @@ also corrects section 38's note: the stale values were right, the hallu
 faces are facemap faces).</p>
 <h2 id="48-flesh-mapper-0x5f5b6-what-is-exact-what-is-not">48. Flesh
 mapper (0x5f5b6): what is exact, what is not</h2>
+<p><em>History: the differences listed here came from the old
+approximate mesh and mapper. The scene now runs on the ported ones and
+is exact.</em></p>
 <p>Hooking the tex+env+bump mapper at 172.5 s (87608 hook hits, 43804
 pixels) and comparing per pixel with the port:</p>
 <ul>
@@ -1781,5 +1798,14 @@ more the coordinate masks, and the depth step goes into
 <p>No light table is read: the brightness of these objects comes from
 the environment picture alone. <code>web/js/port/raster3d.js</code>
 <code>fillBlended</code> is the port.</p>
+<h2 id="60-a-photo-that-is-never-quite-white-0x22f64-0x35e4c">60. A
+photo that is never quite white (0x22f64, 0x35e4c)</h2>
+<p>Full-screen photos go through two routines. The fade-in callback
+0x22fa8 copies the photo once it is complete. The steady callback
+0x22f64 has no such shortcut and always runs the mixer 0x35e4c, even at
+opacity 255: each channel becomes
+<code>(old*0&gt;&gt;8) + (new*255&gt;&gt;8)</code>, so 255 turns into
+254. The white page of the last seconds is therefore 254 in the
+original, and only for photos shown without a fade.</p>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// particles.js - the particle emitters of the hallu room (spawn 0x1e8e8, update 0x1ec24) and the spikes room (0x1f544, 0x1f858), drawn by 0x32f10. One call of the scene is 7 ticks.
+// particles.js - the particle emitters of the hallu room (spawn 0x1e8e8, update 0x1ec24) the spikes room (0x1f544, 0x1f858) and the flesh scene (0x23d48, 0x2406c), drawn by 0x32f10. One call of the scene is 7 ticks.
 // The random numbers come from the C library generator (0x28182); it is shared by the whole demo and seeded by the clock, so the state at every emitter call is the reference run's (assets/pseeds.json).
 import {add,sub,mul,div} from './fp.js';
 import {addSprite,inSight} from './flares.js';
@@ -21,18 +21,18 @@ export class Emitter{
   // neither changes the list or the particles it is given
   spawn(before,j){
     const S=this.spec,live=before.slice();let state=this.seeds[j]>>>0;const rand=()=>{state=(Math.imul(state,0x41c64e6d)+0x3039)>>>0;return state>>>16&0x7fff;},range=(k,o)=>add(mul(rand()%1000,k),o);
-    for(let i=0;i<S.rate*TICKS&&live.length<MAX;i++){
-      const spread=f(S.spread),tint=()=>add(mul(mul(rand()%1000,spread),0.002),-spread),tints=[tint(),tint(),tint()];
-      const colour=tints.map((t,c)=>Math.max(0,Math.min(255,Math.trunc(add(mul(t,128),S.colour[c]))))),p=this.origin(j,rand),v=[range(0.01,-5),range(0.01,-5),range(0.01,-5)];
-      live.push({p,v,colour,inverse:div(1,add(mul(rand(),2**-16),S.mass)),size:range(0.005,S.size),life:S.life});
+    for(let i=0;i<S.rate*TICKS&&live.length<(S.max||MAX);i++){
+      const spread=f(S.spread),tint=()=>add(mul(mul(rand()%1000,spread),0.002),-spread),tints=[tint(),tint(),tint()],[speed,least]=S.speed||[0.01,-5];
+      const colour=tints.map((t,c)=>Math.max(0,Math.min(255,Math.trunc(add(mul(t,128),S.colour[c]))))),p=this.origin(j,rand),v=[range(speed,least),range(speed,least),range(speed,least)];
+      live.push({p,v,colour,inverse:div(1,S.sameMass?S.mass:add(mul(rand(),2**-16),S.mass)),size:range(0.005,S.size),life:S.life});
     }
     return live;
   }
   update(live){                                                               // gravity, air drag towards rest, then position and size
-    const {gravity}=this.spec,out=[];
+    const {gravity,drag=DRAG}=this.spec,out=[];
     for(const q of live){
       const life=q.life-TICKS;if(life<=0)continue;const v=[0,0,0],p=[0,0,0];
-      for(let k=0;k<3;k++){const fall=add(q.v[k],mul(gravity[k],DT));v[k]=add(mul(mul(sub(0,fall),DRAG),q.inverse),fall);p[k]=add(add(q.p[k],mul(v[k],DT)),mul(gravity[k],HALF_DT2));}
+      for(let k=0;k<3;k++){const fall=add(q.v[k],mul(gravity[k],DT));v[k]=add(mul(mul(sub(0,fall),drag),q.inverse),fall);p[k]=add(add(q.p[k],mul(v[k],DT)),mul(gravity[k],HALF_DT2));}
       out.push({p,v,colour:q.colour,inverse:q.inverse,size:mul(q.size,this.grow),life});
     }
     return out;
@@ -48,3 +48,4 @@ export function drawParticles(engine,emitter,j,image){                      // 0
 }
 export const SPARKS={rate:1,life:200,spread:0.4,colour:[100,40,25],mass:4.1,size:3,grow:1.02,gravity:[0,-1,0]};       // hallu room, at three lights
 export const DUST={rate:2,life:900,spread:0.01,colour:[25,45,28],mass:1.1,size:8,grow:1.14,gravity:[0,f(40.1),0]};     // spikes room, rising from below
+export const FOUNTAIN={rate:7,life:250,spread:0.1,colour:[100,40,25],mass:f(4.1),sameMass:true,size:30,grow:1.02,speed:[0.5,-250],drag:f(0.001),max:2000,gravity:[0,-1,0]};       // flesh scene (0x23d48, 0x2406c), from the middle of the balls

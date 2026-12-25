@@ -1,10 +1,12 @@
 // scenes.js - scenes whose background and 2D layer follow the original's code. start/end: song time (s) of the script records that install and replace the callback.
-import {lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from '../scenes.js';
-import {eventFrame,fovFactor,EVENT_GRID} from './clock.js';
-import {evalTrack} from './scene3d.js';
+import {isoBalls,lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from '../scenes.js';
+import {chop,eventFrame,fovFactor,EVENT_GRID} from './clock.js';
+import {evalTrack,lookAt} from './scene3d.js';
 import {Stage} from './stage.js';
-import {Emitter,drawParticles,SPARKS,DUST} from './particles.js';
-const K=EVENT_GRID,stages={},stage=(d,file,look)=>stages[file]??=new Stage(d.sc3[file].sc,d.tex,look);
+import {IsoSurface} from './isosurface.js';
+import {mul} from './fp.js';
+import {Emitter,drawParticles,SPARKS,DUST,FOUNTAIN} from './particles.js';
+const K=EVENT_GRID,stages={},stage=(d,file,look)=>stages[file]??=new Stage(d.sc3[file]?.sc,d.tex,look);
 // Spikes room, piikit2.3ds (callback 0x1f45c): the 3DS frame is the number of ticks since its first installation, also when it comes back at 93.5 s. The previous frame matters for the lights only.
 const SPIKES={start:82.94118,end:86.47059,again:93.52941},spikesFrom=eventFrame(SPIKES.start,K),spikesLast=eventFrame(SPIKES.end,K)-spikesFrom,spikesAgain=eventFrame(SPIKES.again,K)-spikesFrom;
 const dust=d=>d.dust??=new Emitter(DUST,d.pseeds.dust,(j,rand)=>{const x=rand()%1000-500;return [x,-1000,rand()%1000-500];});
@@ -22,6 +24,28 @@ function room(d,R,tick){stage(d,'0room3',{fog:0,uncleared:true,haze:[0x612b44,0.
 // The blob (callback 0x24bac): 3DS frame = scene tick + 100, over a photo, with the beat zoom
 const BLOB_START=58.01471,blobFrom=eventFrame(BLOB_START,K);
 const blob=(d,R,tick)=>stage(d,'dmoykk2',{fog:0,backdrop:'keltanai'}).render(R,'Camera01',tick+100,tick>K?tick+100-K:null,null,fovFactor(d.script.events,tick+blobFrom,K));
+// The metaballs (callback 0x24578): five soft balls on circles around the place of the object 'meta' of meta1.3ds, over a photo. Ten 3DS frames per pattern row since row 0x740.
+// The angles are in 1/1024 turns and advance with the timer (0x24698).
+const META_START=100.58824,metaFrom=eventFrame(META_START,K),META_ROW=0x740;
+const META_TURNS=[[1,1,1],[4,-4,-4],[-2,-3,-3],[3,4,4],[5,-2,-2]],angle=n=>mul((n&1023)*Math.PI,1/512);
+function metaBalls(half,tick){
+  const reach=mul(half,0.4);
+  return META_TURNS.map(turns=>{const [a,b,c]=turns.map(k=>k*tick&1023);return [chop(Math.sin(angle(a+b+c))*reach),chop(Math.cos(angle(a+c))*reach),chop(Math.sin(angle(b-(c>>1)))*reach)];});
+}
+function metaballs(d,R,tick){
+  const T=metaFrom+tick,S=stage(d,'meta1',{fog:0,backdrop:'metanain',surface(scene,stage){
+    const surface=new IsoSurface(16,45,d.mc,false,stage.material({map:'isomap',refl:'envi2',unlit:true},stage.load)),place=scene.meshes.meta;
+    return frame=>{surface.sample(metaBalls(surface.half,stage.tick));return {mesh:surface.build(),at:evalTrack(place.pos,frame)};};}});
+  S.tick=tick;S.render(R,'Camera01',(d.songRow((T-K)/70)-META_ROW)*10,null,null,fovFactor(d.script.events,T,K));}
+// The flesh (callback 0x239bc): ten balls rise and fall at their own speeds and come back at a random place (recorded, see isoBalls), with a fountain of sparks
+const FLESH_START=171.89748,FLESH_FOV=mul(chop(78*Math.PI),1/180);
+const fleshCamera=lookAt([0,0,-1000],[2,2,0],0,FLESH_FOV,5000);
+function flesh(d,R,tick){
+  const S=stage(d,'flesh',{fog:0,surface(scene,stage){
+    const surface=new IsoSurface(16,100,d.mc,true,stage.material({map:'metamap0',refl:'metaenv0',bump:'bump',unlit:true},stage.load));
+    return ()=>{surface.sample(isoBalls(d,Math.floor(stage.tick/K)));return {mesh:surface.build(),at:[0,0,0]};};}});
+  S.tick=tick;const sparks=d.fountain??=new Emitter(FOUNTAIN,d.pseeds.flesh,()=>[0,0,0]);
+  S.render(R,fleshCamera,0,null,engine=>drawParticles(engine,sparks,Math.floor(tick/K),d.tex.particle));}
 // The balls (callback 0x24f08): the camera follows the music, 12.5 3DS frames per pattern row since row 0x106608. The row is the one
 // playing when the picture is drawn, one frame (7 ticks) before it is shown.
 const BALLS_ROW=2495,ballsFrame=(d,T)=>Math.trunc(12.5*(d.songRow((T-K)/70)-BALLS_ROW));
@@ -45,6 +69,8 @@ export const EXACT=[
   {name:'swirl',start:132.74307,end:136.71366,render(d,R,tick){swirl2(d,R,(tick+1e-6)/70);}},             // 0x21f28
   {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
   {name:'swirl 3',start:139.80189,end:143.66219,render:gridAndObject2},
+  {name:'metaballs',start:META_START,end:114.70588,render:metaballs},
+  {name:'flesh',start:FLESH_START,end:185.79454,render:flesh},
   {name:'balls',start:143.66219,end:147.1916,render:balls(143.66219)},
   {name:'balls 2',start:149.94895,end:157.77983,render:balls(149.94895)},
   {name:'halftone 2',start:147.1916,end:149.94895,render(d,R,tick){force(d,R,tick/70);}},

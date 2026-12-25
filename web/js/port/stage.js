@@ -6,7 +6,7 @@ import {Engine3D} from './geometry.js';
 import {OriginalScene} from './scene3d.js';
 import {drawFlares} from './flares.js';
 import {chop} from './clock.js';
-const TEXTURED=1,ENV_ONLY=0x44,TEXTURE_AND_ENV=0x45,BUMPED=0x47,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
+const TEXTURED=1,ENV_ONLY=0x44,TEXTURE_AND_ENV=0x45,BUMPED=0x47,UNLIT=0,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
 const raster=new Raster3D(W,VH),engine=new Engine3D(raster,null);                    // shared: only one scene is on screen
 // player texture (0xffBBGGRR, power of two) -> rows of 256 texels 0xRRGGBB; the coordinate scale is 0.2 texels short of the size
 function texture(im){
@@ -17,22 +17,29 @@ function slopes(im){
   const h=(x,y)=>im.d[(y&255)*256+(x&255)]&255,table=new Uint16Array(65536);
   for(let y=0;y<256;y++)for(let x=0;x<256;x++)table[y*256+x]=(h(x-1,y)-h(x+1,y)&255)|(h(x,y-1)-h(x,y+1)&255)<<8;
   return table;}
+const HERE=new Float32Array([1,0,0,0,1,0,0,0,1,0,0,0]);
+const NO_FILE={nodes:[],byName:{},cams:{},lights:{},materials:{},ambient:[0,0,0]};
 export class Stage{
   // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code;
   //   over: draw on what R.fb holds; uncleared, backdrop (picture name): see render(); haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
+  //   surface(scene,stage): function(frame) giving {mesh,at} to draw instead of the meshes of the file. sc: the 3DS file, or null
   constructor(sc,images,look){
+    sc=sc||NO_FILE;
     this.images=images;const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
     this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.haze=look.haze?hazeTable(...look.haze):null;
+    this.load=load;this.surface=look.surface&&look.surface(this.scene,this);
     for(const [start,set] of Object.entries(look.lights||{}))for(const L of this.scene.lights)if(L.name.startsWith(start))Object.assign(L,set);}
   material(m,load){
     const env=load(m.refl);if(m.bump)env.bump=slopes(this.images[m.bump.replace(/\.[a-z]+$/i,'').toLowerCase()+'idx']);
-    return {type:m.map?(m.bump?BUMPED:m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env};}
-  // frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
-  render(R,cameraName,frame,previous,between,zoom){
-    const {scene,look}=this,camera=scene.camera(cameraName,frame,zoom),per=div(1,camera.far);
+    return {type:m.map?(m.bump?BUMPED:m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.unlit?UNLIT:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env};}
+  // camera: name of a camera of the file, or a camera as lookAt() returns it. frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
+  render(R,view,frame,previous,between,zoom){
+    const {scene,look}=this,camera=typeof view==='string'?scene.camera(view,frame,zoom):view,per=div(1,camera.far);
     engine.lens={scale:160,aspect:0.625,cx:159.5,cy:99.5,depthScale:div(4128768,camera.far),bucketScale:mul(per,4999)};
     raster.clear();raster.haze=this.haze;raster.rows=R.rows;engine.haze=this.look.haze;engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
-    scene.draw(engine,frame,previous);engine.finish();
+    if(this.surface){const {mesh,at}=this.surface(frame);HERE.set(at,9);engine.drawMesh(mesh,HERE,[]);}
+    else scene.draw(engine,frame,previous);
+    engine.finish();
     // This callback does not clear the picture first: a pixel no polygon covers keeps what the buffer held, the picture of two frames ago (two buffers). R.holes counts them, R.under is that picture.
     // With a backdrop the callback copies a picture into the buffer first instead.
     const under=look.over?R.fb.subarray(VY*W):look.backdrop?this.images[look.backdrop].d:R.under;R.holes=0;

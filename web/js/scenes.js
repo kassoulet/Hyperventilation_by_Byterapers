@@ -18,7 +18,7 @@ export function autoMats(d,sc,over){
 // A particle is drawn (additive, texel*(c>>2)>>5 per channel) only while z <= 160*size, as a square of 2*size*160/z pixels. The RNG is the C library LCG; each emitter-frame gets its own stream so the
 // field is a pure function of the frame (seekable); the original draws from one global stream, so only the statistics match.
 const f32=Math.fround,LCG=s=>(Math.imul(s,0x41c64e6d)+0x3039)>>>0;
-let PS=null;let PS2=null;let PS3=null;export const setPSeeds=(o,o2,o3)=>{PS=o;PS2=o2;PS3=o3;};   // exact RNG seed and emitter position of every emitter call of the original (72.5-93.7 s), see WRITEUP-asm.md 31
+let PS=null;let PS3=null;export const setPSeeds=(o,o3)=>{PS=o;PS3=o3;};   // exact RNG seed and emitter position of every emitter call of the original (72.5-93.7 s), see WRITEUP-asm.md 31
 function spawnFrame(e,j,pos){const out=[];let st=PS&&PS.seed[e][j]?PS.seed[e][j]>>>0:LCG((e*7919+j*104729+12345)>>>0);if(PS&&PS.pos[e][j]){const q=PS.pos[e][j];pos=[q[0],q[2],q[1]];}const rnd=()=>{st=LCG(st);return (st>>>16)&0x7fff;};
   for(let i=0;i<7;i++){const q=()=>f32(f32(f32((rnd()%1000)*0.4000000059604645)*0.002)-0.4000000059604645);const a=q(),b=q(),c=q();
     const cl=x=>Math.max(0,Math.min(255,x|0));
@@ -95,46 +95,6 @@ const filAtt=(T)=>[[40*Math.cos((T+P1+40)*FX)+160,40*Math.cos((T+P2+40)*FY)+100,
 function blit(R,tex,sc,t,zoom,ox,oy){ // full-viewport image with zoom/pan
   const fb=R.fb,d=tex.d;for(let y=0;y<VH;y++){const v=((y-100)/zoom+100+oy)/tex.h;const ty=Math.min(tex.h-1,Math.max(0,(v*tex.h)|0));
     for(let x=0;x<W;x++){const u=((x-160)/zoom+160+ox)/tex.w;const tx=Math.min(tex.w-1,Math.max(0,(u*tex.w)|0));fb[(y+VY)*W+x]=d[ty*tex.w+tx]|0xff000000;}}
-}
-// 5 soft balls (Wyvill polynomial) on a 17^3 grid, polygonised by marching cubes (tables lifted from the original, assets/mc.json), shaded by texture + env map.
-// Ported from the original's sampler 0x24698 and mesher 0x3697c/0x377fc; ball phases are 10-bit angles that advance linearly with the 70 Hz tick.
-const MB1=[1,4,-2,3,5],MB2=[1,-4,-3,4,-2],EXT=360,NG=16,HG=45,ISO=0.12;
-const CORN=[[0,0,1],[1,0,1],[1,0,0],[0,0,0],[0,1,1],[1,1,1],[1,1,0],[0,1,0]],EDGE=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-function qrot(q,v){const [x,y,z,w]=q;const tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz=2*(x*v[1]-y*v[0]);return [v[0]+w*tx+(y*tz-z*ty),v[1]+w*ty+(z*tx-x*tz),v[2]+w*tz+(x*ty-y*tx)];}
-// Shared by both iso-surface scenes: the original's mesher (0x3697c) + vertex builder (0x377fc) on a (NG+1)^3 grid, marching-cubes tables from assets/mc.json.
-// o: {EXT,NG,HG,ISO,MC,proj(P,n)->[sx,sy,iz,nx,ny] or null, uv(P)->[u,v], mat}
-function isoMesh(R,g,o){
-  const {EXT,NG,HG,ISO,MC,mat}=o,N=NG+1,gi=(x,y,z)=>(z*N+y)*N+x,grad=(x,y,z)=>{const c=g[gi(x,y,z)];return [g[gi(Math.min(x+1,NG),y,z)]-c,g[gi(x,Math.min(y+1,NG),z)]-c,g[gi(x,y,Math.min(z+1,NG))]-c];};
-  const vtx=(x,y,z,e)=>{const [a,b]=EDGE[e],ca=CORN[a],cb=CORN[b],xa=x+ca[0],ya=y+ca[1],za=z+ca[2],xb=x+cb[0],yb=y+cb[1],zb=z+cb[2],fa=g[gi(xa,ya,za)],fb2=g[gi(xb,yb,zb)],u=(ISO-fa)/(fb2-fa);
-    const P=[-EXT+(xa+(xb-xa)*u)*HG,-EXT+(ya+(yb-ya)*u)*HG,-EXT+(za+(zb-za)*u)*HG],na=grad(xa,ya,za),nb=grad(xb,yb,zb),n=[0,1,2].map(i=>na[i]+(nb[i]-na[i])*u);
-    const pr=o.proj(P,n);if(!pr)return null;const iz=pr[2],uv=o.uv(P),q=new Float32Array(12);
-    q[0]=pr[0];q[1]=pr[1];q[2]=iz;q[3]=uv[0]*iz;q[4]=uv[1]*iz;q[5]=q[6]=q[7]=1;q[8]=pr[3]*0.5+0.5;q[9]=0.5-pr[4]*0.5;return q;};
-  for(let z=0;z<NG;z++)for(let y=0;y<NG;y++)for(let x=0;x<NG;x++){let ci=0;for(let k=0;k<8;k++)if(g[gi(x+CORN[k][0],y+CORN[k][1],z+CORN[k][2])]<ISO)ci|=1<<k;
-    const T=MC[ci];for(let i=0;i<T.length;i+=3){const a=vtx(x,y,z,T[i+2]),b=vtx(x,y,z,T[i+1]),c=vtx(x,y,z,T[i]);if(!a||!b||!c)continue;R.tri(a,b,c,mat);}}
-}
-// Wyvill soft-object field of the balls bp (centres) on the grid: 1-4/9(r/R)^6+17/9(r/R)^4-22/9(r/R)^2, zero beyond 0.999R^2 (0x2494c, 0x23d0b)
-function ballField(bp,EXT,NG,HG,Rb){
-  const N=NG+1,g=new Float32Array(N*N*N),R2=Rb*Rb,ba=4/(9*R2**3),bb=17/(9*R2*R2),bc=22/(9*R2);
-  for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;const X=-EXT+x*HG,Y=-EXT+y*HG,Z=-EXT+z*HG;
-    for(const b of bp){const r2=Math.max(1e-5,(X-b[0])**2+(Y-b[1])**2+(Z-b[2])**2);if(r2<R2*0.999)v+=1-ba*r2**3+bb*r2*r2-bc*r2;}g[(z*N+y)*N+x]=v;}
-  return g;
-}
-const rowAt=(d,t)=>{const rows=d.xm.rows;let lo=0,hi=rows.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(rows[m][2]<=t)lo=m;else hi=m-1;}return rows[lo];};
-function metaballs(d,R,t,lt){
-  // reference grabs (test mode): the shown frame is the render of the 21-tick ring, whose clock IS the boundary tick (tick 126/476/826 at 102.5/107.5/112.5 minus the ring lag 14/7/0 ticks; checked with fits of
-  // the ball phases at those three frames); the song row, the beat zoom and the beat blur are then those of that call, not of the grab time
-  if(window.demoTest){const T=Math.round(t*70);t=21*Math.floor(T/21)/70;lt=t-100.7+0.1;d.blurT=t;}
-  const bg=d.tex['metanain'],fb=R.fb;fb.fill(0xff000000);for(let y=0;y<200;y++)for(let x=150;x<W;x++)fb[(y+VY)*W+x]=bg.d[y*bg.w+x]|0xff000000;
-  const rw=rowAt(d,t-(window.demoTest?0.1:0.3)),f=(rw[0]*64+rw[1]-0x740)*10,tk=Math.round((lt-0.1)*70),md=x=>((x%1024)+1024)%1024;
-  const E=EXT*0.4,bp=[];
-  for(let i=0;i<5;i++){const A=md(MB1[i]*tk),B=md(MB2[i]*tk),C=md(MB2[i]*tk),k=Math.PI/512;
-    bp.push([E*Math.sin(((A+B+C)&1023)*k),E*Math.cos(((A+C)&1023)*k),E*Math.sin(((B-(C>>1))&1023)*k)]);}
-  const g=ballField(bp,EXT,NG,HG,EXT*0.55);
-  const S=d.sc3['meta1'].S,cam=S.camera('Camera01',f),nd=S.sc.nodes.find(n=>n.name==='meta');if(!cam)return;const {p}=S.nodeXform(nd,f),fz=197.583*d.kickK(t,78);
-  isoMesh(R,g,{EXT,NG,HG,ISO,MC:d.mc,mat:{tex:d.tex['isomap'],env:d.tex['envi2'],mode:3,envk:1,r:1,g:1,b:1},
-    proj(P,n){const w=[P[0]+p[0],P[2]+p[2]*0+p[1],P[1]+p[2]];const wv=cam.toView([P[0]+p[0],P[2]+p[1],P[1]+p[2]]),vn=cam.dirToView([n[0],n[2],n[1]]),l=Math.hypot(vn[0],vn[1],vn[2])||1;if(wv[2]<1)return null;
-      return [W/2-0.5+fz*wv[0]/wv[2],VY+VH/2-0.5-fz*wv[1]/wv[2],1/wv[2],vn[0]/l,vn[1]/l];},
-    uv:P=>[4*(1+Math.atan2(P[2],P[0])/Math.PI),4*(1+Math.atan2(P[2],P[1])/Math.PI)]});
 }
 // ---- two-layer swirl scene (132.74-136.71 s; init 0x21b44, render 0x21f28, grid 0x21c24, cell filler 0x34db4, blend 0x351ef) - verified pixel-exact against the emulator
 // 41x26 grid of 8 px cells. Per vertex (x,y = cell offsets from the screen centre + 0.5, t = scene tick): ang=atan2(x,y), D=1.5cos(2ang+.04t)+sin(3ang+.1t)+2.5, rotation by .02t.
@@ -360,53 +320,14 @@ const ISB_SPEED=[40,-20,-40,134,40,-35,50,57,-90,68];
 const lcg=(s)=>{const st={s:s>>>0};st.next=()=>{st.s=(Math.imul(st.s,0x41c64e6d)+0x3039)>>>0;return (st.s>>>16)&0x7fff;};return st;};
 // assets/isoballs.json = the reference run's initial (x,z) and re-entry (x,z) per wrap, logged from the emulator at 0x23ac0 (the original draws them from the C rand() shared with other
 // consumers, seeded by time()); beyond the logged range the Watcom LCG takes over.
-function isoBalls(d,n){
+export function isoBalls(d,n){
   const D=d.isoballs,r=lcg(D.seed),B=D.init.map(([x,z])=>[x,0,z]),W2=new Map(D.wraps.map(w=>[w[0]*10+w[1],w]));
   for(let k=0;k<n;k++)for(let i=0;i<10;i++){const b=B[i];b[1]+=ISB_SPEED[i];let wrap=false;
     if(b[1]>=1000){b[1]=-1000;wrap=true;}else if(!(b[1]>-1000)){b[1]=1000;wrap=true;}
     if(wrap){const w=W2.get(k*10+i);if(w){b[0]=w[2];b[2]=w[3];}else{b[0]=r.next()%400;b[2]=r.next()%400;}}}
   return B;
 }
-// Spark particles of the same scene (emitter 0x23d48, update 0x2406c, draw 0x32f10 -> additive tinted 16x16 sprite blit 0x53563):
-// per frame 49 new particles (trunc(dt*7), dt = 7 ticks) at the origin with v = U(-250,250)^3, colour (100,40,25)+128*U(-0.1,0.1), size 30+0.005*U(0,1000), life 250 ticks;
-// per frame update (dt=0.1 s, life -= 7): v += g*dt (g=(0,-1,0)); pos += v*dt + g*dt^2/2; size *= 1.02^dt; fade = life/250. Blit: dst += min(255, texel*(tint>>2)/32) per channel, texel 0 transparent,
-// drawn only if the particle is nearer than the scene depth at its centre (z test 0x2b6a8). Random values come from a per-frame LCG (the original's rand() is time-seeded).
-function isoParticles(d,R,n,cam){
-  const tex=d.tex['particle'];if(!tex)return;const {Fv,rt,up,fz}=cam,fb=R.fb,zb=R.zb,pd=tex.d,tw=tex.w,th=tex.h;
-  for(let f=Math.max(1,n-35);f<=n;f++){const age=n-f+1,life=250-7*age;if(life<=0)continue;
-    const r=lcg(PS2&&PS2[f]?PS2[f]:(Math.imul(f,0x9e3779b1)^0x5bd1e995)>>>0),ratio=life/250;
-    for(let k=0;k<49;k++){
-      const cr=r.next()%1000*0.0002-0.1,cg=r.next()%1000*0.0002-0.1,cb=r.next()%1000*0.0002-0.1;
-      const v=[r.next()%1000*0.5-250,r.next()%1000*0.5-250,r.next()%1000*0.5-250];let sz=r.next()%1000*0.005+30;
-      const p=[0,0,0],dtt=0.1;
-      for(let u=0;u<age;u++){v[1]-=dtt;p[0]+=v[0]*dtt;p[1]+=v[1]*dtt;p[2]+=v[2]*dtt;p[1]-=0.5*dtt*dtt;sz*=Math.pow(1.02,dtt);}   // v += g dt, then pos += v dt + g dt^2/2
-      const q=[p[0],p[1],p[2]+1000],z=dt3(q,Fv);if(z<1.5||z>5000||sz*160<z)continue;
-      const inv=160/z,sx=159.5+fz*dt3(q,rt)/z,sy=99.5-fz*dt3(q,up)/z,w=2*sz*inv;
-      const ix=Math.round(sx),iy=Math.round(sy);if(ix<0||ix>319||iy<0||iy>199)continue;if(!(1/z>zb[(iy+VY)*W+ix]))continue;
-      const tr=Math.round((100+128*cr)*ratio)>>2,tg=Math.round((40+128*cg)*ratio)>>2,tb=Math.round((25+128*cb)*ratio)>>2;
-      const x0=sx-w/2,x1=sx+w/2,y0=sy-w/2,y1=sy+w/2;
-      for(let y=Math.max(0,Math.ceil(y0));y<Math.min(200,Math.ceil(y1));y++){const ty=Math.min(th-1,((y-y0)*th/w)|0);
-        for(let x=Math.max(0,Math.ceil(x0));x<Math.min(320,Math.ceil(x1));x++){const tx=Math.min(tw-1,((x-x0)*tw/w)|0),t=pd[ty*tw+tx]&255;if(!t)continue;
-          const o=(y+VY)*W+x,c=fb[o];
-          fb[o]=0xff000000|(Math.min(255,((c>>16)&255)+Math.min(255,(t*tb)>>5))<<16)|(Math.min(255,((c>>8)&255)+Math.min(255,(t*tg)>>5))<<8)|Math.min(255,(c&255)+Math.min(255,(t*tr)>>5));}}
-    }}
-}
 const TVLAG=1,BSA=0.15;   // fitted: before the 147.55 s switch the lyric strips (gone2) sit under the 3D balls and much fainter than the sprite table's alpha, until the scene switch (reference frames 147.0-147.5)
-const dt3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-function isoScene2(d,R,lt,t){
-  const fb=R.fb;fb.fill(0xff000000);
-  const n0=Math.floor(lt*10);let n=n0;if(window.demoTest){const T=Math.round(t*70);n=(21*Math.floor(T/21)-12040)/7;}   // the reference grabs show the buffer flipped every 21 ticks: the sampler call of the frame rendered at tick 21*floor(T/21) (checked at 172.5/177.5/182.5)
-  const B=isoBalls(d,n);                // one sampler call per rendered frame: the reference run renders every 7 ticks
-  const EXT2=800,NG2=16,HG2=100,g=ballField(B,EXT2,NG2,HG2,EXT2*0.55);
-  // camera (0x239bc/0x23814): at (0,0,-1000), look-at (2,2,0), FOV 78 -> focal 160/tan(39 deg) = 197.58; projection fitted on the original's projected vertices (centre 159.5,99.5)
-  const Fv=norm([2,2,1000]),rt=norm([Fv[2],0,-Fv[0]]),up=[Fv[1]*rt[2]-Fv[2]*rt[1],Fv[2]*rt[0]-Fv[0]*rt[2],Fv[0]*rt[1]-Fv[1]*rt[0]],fz=160/Math.tan(39*Math.PI/180);
-  const dt=dt3;
-  isoMesh(R,g,{EXT:EXT2,NG:NG2,HG:HG2,ISO,MC:d.mc,mat:{tex:d.tex['metamap0'],env:d.tex['metaenv0'],bump:d.tex['bumpidx'],mode:7,envk:1,bumpk:1,r:1,g:1,b:1},
-    proj(P,nn){const q=[P[0],P[1],P[2]+1000],z=dt(q,Fv);if(z<1)return null;const l=Math.hypot(nn[0],nn[1],nn[2])||1,nv=[dt(nn,rt)/l,dt(nn,up)/l];
-      return [W/2-0.5+fz*dt(q,rt)/z,VY+VH/2-0.5-fz*dt(q,up)/z,1/z,nv[0],nv[1]];},
-    uv:P=>[4*(1+Math.atan2(P[2],P[0])/Math.PI),4+0.005*P[1]]});
-  isoParticles(d,R,(window.demoTest?n:n0-2),{Fv,rt,up,fz});       // flag [obj+0x184]&1: v = 4 + 4*y/800 (0x37a1e)
-}
 const S3=(d,n)=>d.sc3[n];
 export const SCENES=[
  {name:'space',t0:0,t1:30.1,tex:['orionmos','laatta','doom'],
@@ -434,7 +355,7 @@ export const SCENES=[
  {name:'hallu2',t0:86.6,t1:93.7,render(d,R,lt,t){SCENES[5].draw(d,R,t,987+70*lt);}},
  {name:'piikit2',t0:93.7,t1:100.7,render(d,R,lt,t){SCENES[6].draw(d,R,t,742+70*lt,'Camera03');}},
  {name:'metaballs',t0:100.7,t1:114.9,tex:['envi2','isomap','metanain'],
-  render(d,R,lt,t){metaballs(d,R,t,lt-0.1);}},
+  render(){}},
  {name:'photos',t0:114.9,t1:128.6,tex:['holemap0','holemap1'],render(d,R,lt,t){holeScene(d,R,Math.max(1,Math.ceil(lt*10-1e-6)));}},
  {name:'swirl',t0:128.6,t1:143.8,tex:['holemap0','holemap1','mulju00a','mulju00b','mulju00aidx','mulju00bidx','mefisidx','forcemaoidx','mefis','forcemap','forcemao','metamap0','fil','doom','envplane','blob','blobidx','mormap','morenv','morbump','morbumpidx'],
   // four sub-scenes (the original's scene tick restarts at 128.6, 132.9, 136.9 and 140.0 s); textures chosen by colour (the original recolours them with palettes; sub-scene 2's hue is approximate)
@@ -449,7 +370,7 @@ export const SCENES=[
   render(d,R,lt,t){const {S}=S3(d,'tvfin');const f=Math.max(0,(lt-0.2)*TICK);   // camera frame = scene tick of the render shown (tick 308 for the 162.5 s grab: hook of the render at 11361 = 21*541, see fb.py trace)
    S.pose(f);const cam=S.camera("Camera01",f);const mf=d.mats('tvfin'),fbm=d.fbTex&&{tex:d.fbTex,mode:1,unlit:true,fx:true,us:317.5/320,vs:197.5/200};
    if(cam)drawScene(R,S,cam,fbm?(n=>n==='FEEDBACK'?fbm:mf(n)):mf,{frame:f,t,fogK:d.fogAt(t),cull:false});if(cam)drawParticles(d,R,S,cam,0,tvField(Math.floor(t*10+1e-6)-TVLAG));}},
- {name:'flesh',t0:172.0,t1:185.8,tex:['metamap0','metaenv0','bumpidx'],
-  render(d,R,lt,t){isoScene2(d,R,lt,t);}},
+ {name:'flesh',t0:172.0,t1:185.8,tex:['metamap0','metaenv0','bump','bumpidx'],
+  render(){}},
  {name:'end',t0:185.8,t1:300,render(d,R,lt,t){R.clear(0xffffff);}},
 ];

@@ -119,17 +119,19 @@ function setPivot(mesh,pivot){                                              // 0
   for(let i=0;i<mesh.nv;i++){const v=[0,1,2].map(k=>mesh.pos[i*3+k]=sub(mesh.pos[i*3+k],p[k]));for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}r2=Math.max(r2,dot3(v[0],v[0],v[1],v[1],v[2],v[2]));}
   mesh.radius=sqrt(r2);mesh.box=new Float32Array(24);for(let i=0;i<8;i++)for(let k=0;k<3;k++)mesh.box[i*3+k]=(i>>k)&1?hi[k]:lo[k];
 }
-// Shape between two meshes with the same faces (0x46a38): positions and normals mixed, normals made unit length again with the table root, a new plane for every face (0x32b30).
+// Unit normal (table root) and distance of a face (0x32b30)
+export function facePlane({pos,faces,plane},f){
+  const a=faces[f*3]*3,b=faces[f*3+1]*3,c=faces[f*3+2]*3;
+  const ex=sub(pos[b],pos[a]),ey=sub(pos[b+1],pos[a+1]),ez=sub(pos[b+2],pos[a+2]),fx=sub(pos[c],pos[b]),fy=sub(pos[c+1],pos[b+1]),fz=sub(pos[c+2],pos[b+2]);
+  const nx=-sub(mul(ey,fz),mul(ez,fy)),ny=-sub(mul(ez,fx),mul(ex,fz)),nz=-sub(mul(ex,fy),mul(ey,fx)),k=invSqrtFast(dot3(nx,nx,ny,ny,nz,nz)),x=mul(nx,k),y=mul(ny,k),z=mul(nz,k),d=dot3(y,pos[a+1],x,pos[a],z,pos[a+2]);
+  plane[f*4]=x;plane[f*4+1]=y;plane[f*4+2]=z;plane[f*4+3]=d;
+}
+// Shape between two meshes with the same faces (0x46a38): positions and normals mixed, normals made unit length again with the table root, a new plane for every face.
 function mixMeshes(out,A,B,t){
-  const {pos,nrm,faces,plane}=out,mix=(a,b)=>add(mul(sub(b,a),t),a);
+  const {pos,nrm}=out,mix=(a,b)=>add(mul(sub(b,a),t),a);
   for(let i=0;i<pos.length;i++){pos[i]=mix(A.pos[i],B.pos[i]);nrm[i]=mix(A.nrm[i],B.nrm[i]);}
   for(let i=0;i<nrm.length;i+=3){const x=nrm[i],y=nrm[i+1],z=nrm[i+2],k=invSqrtFast(dot3(y,y,x,x,z,z));nrm[i]=mul(x,k);nrm[i+1]=mul(y,k);nrm[i+2]=mul(z,k);}
-  for(let f=0;f<out.nf;f++){
-    const a=faces[f*3]*3,b=faces[f*3+1]*3,c=faces[f*3+2]*3;
-    const ex=sub(pos[b],pos[a]),ey=sub(pos[b+1],pos[a+1]),ez=sub(pos[b+2],pos[a+2]),fx=sub(pos[c],pos[b]),fy=sub(pos[c+1],pos[b+1]),fz=sub(pos[c+2],pos[b+2]);
-    const nx=-sub(mul(ey,fz),mul(ez,fy)),ny=-sub(mul(ez,fx),mul(ex,fz)),nz=-sub(mul(ex,fy),mul(ey,fx)),k=invSqrtFast(dot3(nx,nx,ny,ny,nz,nz)),x=mul(nx,k),y=mul(ny,k),z=mul(nz,k),d=dot3(y,pos[a+1],x,pos[a],z,pos[a+2]);
-    plane[f*4]=x;plane[f*4+1]=y;plane[f*4+2]=z;plane[f*4+3]=d;
-  }
+  for(let f=0;f<out.nf;f++)facePlane(out,f);
 }
 // 0x32824; the copy forgets which faces are coplanar
 const copyMesh=m=>({...m,coplanar:new Uint8Array(m.nf),pos:m.pos.slice(),nrm:m.nrm.slice(),plane:m.plane.slice()});
@@ -185,11 +187,14 @@ export class OriginalScene{
   flaresAt(frame){return [...this.lights].reverse().filter(L=>L.flare).map(L=>({pos:evalTrack(L.pos,frame),r:L.color[0],g:L.color[1],b:L.color[2],flare:L.flare,glow:L.inner,mult:L.mult,pulse:L.pulse>=0?this.pulse(L,frame):1}));}
   camera(name,frame,zoom=1){                                              // 0x32128, 0x30244, 0x322dc, 0x32430
     const c=this.cameras[name],pos=evalTrack(c.pos,frame),target=evalTrack(c.target,frame),roll=-evalTrack(c.roll,frame)[0],fov=Math.min(evalTrack(c.fov,frame)[0],MAX_FOV);
-    let [x,y,z]=[0,1,2].map(k=>sub(target[k],pos[k]));const k=div(1,sqrt(dot3(x,x,y,y,z,z)));x=mul(x,k);y=mul(y,k);z=mul(z,k);
-    const h=div(1,sqrt(add(mul(x,x),mul(z,z)))),a=mul(x,h),b=mul(z,h),m=[b,0,-a,-mul(a,y),add(mul(a,x),mul(b,z)),mul(-b,y),x,y,z],cos=chop(Math.cos(roll)),sin=Math.sin(roll),view=new Float32Array(12);
-    for(let i=0;i<3;i++){view[i]=add(mul(m[i],cos),chop(m[3+i]*sin));view[3+i]=add(mul(m[3+i],cos),chop(-m[i]*sin));view[6+i]=m[6+i];}
-    for(let r=0;r<3;r++)view[9+r]=-dot3(view[r*3],pos[0],view[r*3+1],pos[1],view[r*3+2],pos[2]);
-    const fx=chop(1/Math.tan(mul(mul(zoom,fov),0.5)));return {view,fx,fy:mul(fx,ASPECT),near:NEAR,far:c.far,pos};
+    return lookAt(pos,target,roll,mul(zoom,fov),c.far);
   }
+}
+export function lookAt(pos,target,roll,fov,far){                            // roll in radians, fov = full horizontal angle
+  let [x,y,z]=[0,1,2].map(k=>sub(target[k],pos[k]));const k=div(1,sqrt(dot3(x,x,y,y,z,z)));x=mul(x,k);y=mul(y,k);z=mul(z,k);
+  const h=div(1,sqrt(add(mul(x,x),mul(z,z)))),a=mul(x,h),b=mul(z,h),m=[b,0,-a,-mul(a,y),add(mul(a,x),mul(b,z)),mul(-b,y),x,y,z],cos=chop(Math.cos(roll)),sin=Math.sin(roll),view=new Float32Array(12);
+  for(let i=0;i<3;i++){view[i]=add(mul(m[i],cos),chop(m[3+i]*sin));view[3+i]=add(mul(m[3+i],cos),chop(-m[i]*sin));view[6+i]=m[6+i];}
+  for(let r=0;r<3;r++)view[9+r]=-dot3(view[r*3],pos[0],view[r*3+1],pos[1],view[r*3+2],pos[2]);
+  const fx=chop(1/Math.tan(mul(fov,0.5)));return {view,fx,fy:mul(fx,ASPECT),near:NEAR,far,pos};
 }
 const ASPECT=chop(1.6),NEAR=1.5,MAX_FOV=1.5079644918441772;   // 86.4 degrees

@@ -226,6 +226,8 @@ The mesher 0x3697c walks the 16^3 cells, builds an 8-bit corner mask (`corner < 
 the triangle list at `0x109120` (16 bytes per case, 0xff terminated), and creates edge vertices on demand (cache flags per grid point, so vertices are shared) with the routine at 0x377fc:
 `t=(iso-f0)/(f1-f0); p=p0+t*(p1-p0)`, normal = lerp of the forward-difference gradients scaled by `[obj+0x1d0]`(=1/90), renormalised with the table-driven 1/sqrt, `u=4+4*atan2(z,x)/pi`
 (`fpatan` at 0x34d8c). Faces are 0x38-byte records pointing at the three vertices (reversed order).
+The cell loops stop at `n-1`, so the last layer of cells on each axis is never walked: a ball that reaches it is cut open. A shared vertex keeps the edge direction of the cell that made it first, which decides its rounding.
+The port is `web/js/port/isosurface.js`; its field, vertices, faces and planes equal the original's memory at the six ticks checked.
 
 
 ## 13. The texture + environment (+bump) mappers: they average, they do not add (0x5e77c / 0x5ec1c, 0x5f5b6)
@@ -401,6 +403,8 @@ Every call of the emitter `0x1e8e8` draws its seven particles from the C library
 
 ## 32. Exact spark streams in the flesh scene (172-185.8 s)
 
+*The two-call lag below was a side effect of the old references. The sparks use the same call as the balls; the emitter is now ported with its air drag (0.001) and its limit of 2000 particles.*
+
 The spark emitter `0x23d48` (49 particles per frame, 7 `rand()` each) is seeded like the hallu emitters: `assets/pseeds_flesh.json` holds the LCG state before the first `rand()` of each of the 139 calls (call `m` has tick `7m`, at `172.0 + 0.1 m` s). The spark ages/positions use the call index two frames behind the ball field's (`n - 2`; empirical: 177.5 s 19 -> 14 against `n - 1`), which suggests this scene's page flipping lags two calls; the ball field keeps its own logged clock. Mean 12.83 -> 12.7/255.
 
 ## 33. The reference frames lag the callbacks by a varying number of calls
@@ -471,6 +475,8 @@ Render 0x25ac8: grid 0x25738 (4 attractors at 0x106644, stride 0x1c; cosines of 
 
 ## 35. Metaballs (100.7-114.9 s): beat zoom and the ring clock
 
+*The fits below are history: the scene is exact since 2026-12-25, with the zoom computed from the flip's counter and the scene tick as the only clock.*
+
 - **Beat zoom.** The engine matrix (0x149914) of the metaball camera is not constant: at the first call of every blur burst (blur.json: 103.5, 105.2, 107.0, 108.8, 110.5, 112.3 s) the FOV is cut by 10.137 degrees (row norm 1.2349 -> 1.4864) and the cut decays quadratically over the 9 calls of the burst (10.137, 7.802, 5.770, 4.044, 2.624, 1.509, 0.703, 0.199, 0.005 degrees; read from the emulator at every frame 100.8-114.9 s). `Demo.kickK` scales the focal length by tan(fov/2)/tan((fov-cut)/2). The earlier "single-frame fits" of the focal length and ball size at 107.5/112.5 s were compensating for this.
 - **Clock.** The grab is the render of the 21-tick ring: ticks 126/476/826 at the boundaries 102.5/107.5/112.5 s become 112/469/826 (ball phases fitted exactly on all three), the blur of that call (no 0.3 s offset) and the song row read 0.1 s before it. 102.5 s 6.8 -> 2.0, 107.5 s 4.1 -> 0.5, 112.5 s 8.8 -> 1.4; mean 3.71 -> 3.28.
 
@@ -529,6 +535,8 @@ The uv-by-vertex-index array (`SU/SV`, 0x1af8e0/0x1bf8e0) and the material-by-fa
 
 ## 48. Flesh mapper (0x5f5b6): what is exact, what is not
 
+*History: the differences listed here came from the old approximate mesh and mapper. The scene now runs on the ported ones and is exact.*
+
 Hooking the tex+env+bump mapper at 172.5 s (87608 hook hits, 43804 pixels) and comparing per pixel with the port:
 
 * The bump table patched into the mapper (`mov dx, [ebx*2 + table]`) is exactly `(h[x-1]-h[x+1]) & 255` / `(h[y-1]-h[y+1]) & 255` of `bumpidx.png` (checked on all 65536 entries: 100%), indexed by the same 256x256 texel index as the main texture (`(u>>16 & 0xff) | (v>>16 & 0xff)<<8`); the env index is `(env_u_int + dl) & 255 | (env_v_int + dh)<<8` with byte wrap-around. The port now takes the bump texel from the main texture's fixed-point texel instead of a second float evaluation.
@@ -580,3 +588,7 @@ Faces of material type 0x45 (blob, metaballs, the first swirl's object) show a t
 ```
 
 No light table is read: the brightness of these objects comes from the environment picture alone. `web/js/port/raster3d.js` `fillBlended` is the port.
+
+## 60. A photo that is never quite white (0x22f64, 0x35e4c)
+
+Full-screen photos go through two routines. The fade-in callback 0x22fa8 copies the photo once it is complete. The steady callback 0x22f64 has no such shortcut and always runs the mixer 0x35e4c, even at opacity 255: each channel becomes `(old*0>>8) + (new*255>>8)`, so 255 turns into 254. The white page of the last seconds is therefore 254 in the original, and only for photos shown without a fade.
