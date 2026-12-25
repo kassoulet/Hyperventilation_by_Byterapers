@@ -1,4 +1,4 @@
-// portcmp.mjs SHOWN.bin [normal|test] [T0 T1] : the port against every frame the original displays (re/rc/frames.mjs), no tolerance. Per scene: exact frames, mean |error| /255 per channel over the
+// portcmp.mjs SHOWN.bin [normal|test] [T0 T1] : the port against every frame the original displays (re/rc/frames.mjs), no tolerance. STEP=n SEED=n: SHOWN.bin was made with another step (ticks per frame) and generator state. Per scene: exact frames, mean |error| /255 per channel over the
 // 320x240 screen, worst frame, ms/frame. The port draws t = ticks/70 of the frame.  LIST=1 prints each frame.
 import fs from 'fs'; import zlib from 'zlib'; import { loadDemo } from './portnode.mjs'; import { CHAPTERS, chapterAt } from '../web/js/port/scenes.js';
 const [file, mode = 'normal', t0 = 0, t1 = 999] = process.argv.slice(2), d = await loadDemo(mode === "test"), fd = fs.openSync(file, 'r'), h = Buffer.alloc(8), S = new Map(); let pos = 0;

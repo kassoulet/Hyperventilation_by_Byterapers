@@ -1,7 +1,8 @@
 // random.js - every random value of the demo. The original has one generator for everything (0x28182, the C library's rand), and in the running demo only the users below call it, always
 // in the same order within a frame. So all values follow from the state it starts with. That state comes from the clock (srand(time)); START is the one of the reference run.
-import {eventFrame,layerAt} from './clock.js';
-const START=2968709894,FRAMES=1900,K=7;                                      // one frame is 7 ticks; the music ends in frame 1895
+// The number of calls depends on how often a frame is drawn, so it is computed for one frame per K ticks.
+import {EVENT_GRID,eventFrame,layerAt} from './clock.js';
+const START=globalThis.demoRun?.seed??2968709894,K=EVENT_GRID,FRAMES=Math.ceil(13300/K);     // the music ends at tick 13265
 const BLUR=0x1e210,SHAKE=0x1e260,ROWS=200;
 export const nextState=state=>(Math.imul(state,0x41c64e6d)+0x3039)>>>0,valueOf=state=>state>>>16&0x7fff;
 // How many particles an emitter makes at each of its calls: rate per tick, but never more than `max` alive

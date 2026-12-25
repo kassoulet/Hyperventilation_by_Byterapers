@@ -62,7 +62,20 @@ Lighting is now the original's model (reverse engineered from 0x463ec: per-verte
 * The television sets show earlier pictures too, but only those that can be seen are painted: the polygons are drawn first, and the picture before is asked for only the pixels that show on a visible screen. After a seek that takes 2 to 11 pictures (197 seeks measured in node: median 38 ms, at most 72 ms).
 * The spikes rooms add the picture shown 7 ticks earlier to the new one, so every frame depends on a chain of earlier ones. The player draws the frame of the current tick on each screen refresh, keeps the last pictures, and also paints the ticks the display skipped, because they are needed 7 ticks later. After a seek there is nothing to keep: the first seven pictures each paint their chain of eight, about 0.05 to 0.07 s each, so the first half second after a seek into these rooms is not smooth.
 
-**Not exact or not derived:** nothing in the 1858 compared frames differs. What this does not cover: the ticks between the frames of the reference run (the original draws whichever ticks the machine manages, here every 7th), anything after 185.8 s, and other seeds of the random generator.
+**Two more runs (2026-12-25).** The port was written against one run: 7 ticks per frame and one state of the random generator. To see whether it is exact beyond that, two others were made with another step and another generator state (`re/rc/frames.mjs SNAP OUT STEP SEED`, `STEP=n SEED=n node tools/portcmp.mjs OUT`):
+
+| run | frames | exact |
+|---|---|---|
+| 7 ticks per frame (10 frames/s), generator 2968709894 | 1858 | 1858 |
+| 5 ticks per frame (14 frames/s), generator 123456789 | 2602 | 2601 |
+| 1 tick per frame (70 frames/s, a PC that keeps up with the timer), generator 987654321 | 13006 | 13001 |
+
+The recompile equals Unicorn on page 0 at all 2602 frame boundaries of the 5-tick run; the 1-tick run was not made in Unicorn. The first comparison with the 5-tick run gave only 1746 of 2602. The causes were errors of the port that the 7-tick run could not show: 7 ticks and 0.1 s written as constants in the particles, the photo camera and the drift of a lyric; the blob disappearing one frame early or late; and the white flash being kept in the picture buffer, where a gap between polygons showed it again two frames later.
+The frames that still differ: four (one, and three) have one wrong pixel in the tv scene, or a copy of it on a screen, because the mapper there reads just past the end of the picture, in memory the port does not have; one has one pixel in the photos (JavaScript doubles against the x87's 64-bit mantissa); one, at tick 8040, has 6 pixels with red one step off, cause not found.
+
+**What depends on the step.** These things advance once per frame and not with time: the balls in the flesh scene, the feedback trail and the screens in screens, blur radius, row shake and lyric shake, the photo camera's turning, and the number of random values drawn. The original therefore looks different at every frame rate and there is no one right picture for a moment. The player keeps the 7-tick run (the one it was checked against first) and draws the ticks between its frames with the same rules, a frame before being 7 ticks before. At every 7th tick it shows that run exactly; the pictures between them are no run of the original. Showing the 70 frames/s run instead would be a change of one constant (`EVENT_GRID` in `clock.js`), with shorter trails and flesh balls 7 times as fast; which rate the authors saw is not known.
+
+**Not covered:** other steps and generator states than these three, steps that change during a run (as on a real PC), and anything after 185.8 s.
 Known gaps: no text-mode menu, timing of lyric strip animation. Sound is not emulated in the harness (No-Sound device forced; the 70 Hz timer and MIDAS position are injected), so original frames are ground truth for visuals only.
 
 **Firefox: picture slightly early.** Reading the browser's `AudioContext.outputLatency` can freeze the page for good in Firefox (cause unknown), so since 2026-12-24 the player does not read it there and the picture runs ahead of the sound by the output delay, which is not measured. Headless Firefox, load + Play + seek: 1 of 12 loads froze with the read, 0 of 30 without it.

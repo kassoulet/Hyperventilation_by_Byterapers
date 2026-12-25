@@ -1,5 +1,6 @@
 // portnode.mjs: run the player's renderer (web/js/demo.js) in node: just enough of document/fetch/Image for Demo.load() and renderAt(). No browser needed.
 import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url';
+if (process.env.STEP) globalThis.demoRun = { step: +process.env.STEP, seed: +process.env.SEED };   // must be set before web/js/port/clock.js is loaded: import this file first
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
 export function decodePNG(b) {   // 8-bit PNGs, any colour type, no interlace -> RGBA (like the browser, without colour management)
   let o = 8, w, h, depth, ct, il, pal, trns; const id = [];

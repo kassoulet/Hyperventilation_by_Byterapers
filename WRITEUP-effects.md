@@ -9,7 +9,7 @@ correct display aspect is 4:3 (the port shows the 320x240 canvas at 4:3, never l
 
 ![error per frame](figures/error_per_frame.png)
 
-*Figure (made before 2026-12-24, not redrawn): mean absolute error (0-255) of the port against 37 page-0 frames of the emulated original. Current figures, against all 1858 displayed frames: mean 3.00, 1216 frames exact; table in the README.*
+*Figure (made before 2026-12-24, not redrawn): mean absolute error (0-255) of the port against 37 page-0 frames of the emulated original. Current figures, against all 1858 displayed frames: 0, all frames exact; table in the README.*
 
 ![contact sheet 1](figures/compare_scenes_1.png)
 ![contact sheet 2](figures/compare_scenes_2.png)

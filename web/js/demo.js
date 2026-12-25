@@ -36,7 +36,8 @@ export class Demo{
   renderAt(t){
     const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=21*Math.floor(T/21);   // test mode shows page 0 of the original's three pages, drawn on every third frame
     const last=this.shown;this.shown=T;this.paint(T,0);
-    const fb=this.R.fb,shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake,this.random.shake.get(Math.ceil(T/EVENT_GRID)));
+    const fb=this.R.fb;flipFlash(fb,T,EVENT_GRID);                          // flash and row shake are made while the picture is copied to the screen: the next frames do not see them
+    const shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake,this.random.shake.get(Math.ceil(T/EVENT_GRID)));
     for(let i=0;i<fb.length;i++)fb[i]|=0xff000000;   // the scenes use the top byte (see addHalfPicture)
     this.u32.set(fb);this.ctx.putImageData(this.img,0,0);this.fillGap(last,T);
   }
@@ -76,11 +77,11 @@ export class Demo{
     const P=this.pictures;P.delete(T);
     if(P.size>=PICTURES){let far=null;for(const k of P.keys())if(far===null||Math.abs(k-this.shown)>Math.abs(far-this.shown))far=k;P.delete(far);}
     P.set(T,{depth,needed,pixels:this.R.fb.slice(VY*W,(VY+VH)*W)});}
-  // sprites, photos and fader, then the flip's beat blur, at tick T
+  // sprites, photos and fader, then the flip's beat blur (made in the buffer itself), at tick T
   draw2D(T){
     const frame=Math.ceil(T/EVENT_GRID);                                    // the frame of the reference run that has the same sprites
     drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>this.random.sprites.get(frame*64+id));
-    this.applyBlur(this.random.blur.get(frame)|0);flipFlash(this.R.fb,T,EVENT_GRID);
+    this.applyBlur(this.random.blur.get(frame)|0);
   }
   // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the reciprocal of the size is a float rounded toward zero (computed, or from the table 0x16a218 near the borders); the radius is random per frame
   applyBlur(r){

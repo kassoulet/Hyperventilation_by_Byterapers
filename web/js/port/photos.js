@@ -1,7 +1,7 @@
 // photos.js - geometry of the two-layer background under the photos (114.9-128.5 s, callback 0x20bc4). A camera circles inside the surface 1e-5*y^4 - x^2 - z^2 + 64 = 0 (a hole that widens up and
 // down); one ray per corner of the 40x25 grid of 8x8 cells is intersected with it by solving the quartic, and with a cylinder map at distance 500 for the background layer. The filler interpolates between corners.
 // The set-up runs with the x87 at 24-bit precision (c = one operation rounded toward zero); the ray loop 0x202a4 switches to 64-bit precision and only its float32 stores round (c there = a store).
-import {chop as c} from './clock.js';
+import {chop as c,EVENT_GRID,FRAME_TIME} from './clock.js';
 const NX=41,NY=26,EPS=1e-5,F=Math.fround,THIRD=1/3;
 const cbrt=v=>v<0?-Math.pow(-v,THIRD):Math.pow(v,THIRD);
 // real roots into out[], return their number.  x^2+bx+c (0x35548)
@@ -25,11 +25,11 @@ function quartic(a,b,cc,d,out){
   let W=y*y-4*d;if(W<-EPS)return 0;W=2*Math.sqrt(Math.max(W,0));const X=0.75*a*a-2*b;
   for(const D of [X+W,X-W])if(D>=EPS){const s=Math.sqrt(D)*0.5;out[n++]=q+s;out[n++]=q-s;}
   return n;}
-// Camera of call n (0x20bc4): it falls, spirals in and rolls, faster and faster; one step per call, 7 ticks each in the reference run.
-const dt=c(0.1);export const state={n:0};   // 0.1 = seconds per call
+// Camera of call n (0x20bc4): it falls, spirals in and rolls, faster and faster; one step per call, that is per frame.
+const dt=FRAME_TIME;export const state={n:0};
 function reset(){state.n=0;state.radius=300;state.y=600;state.phase=0;state.roll=0;}reset();
 function step(){
-  state.n++;const k=c(c(state.n*7*F(0.002))+1);
+  state.n++;const k=c(c(state.n*EVENT_GRID*F(0.002))+1);
   state.phase=(state.phase+Math.trunc(c(k*2.1)))&1023;state.y=c(state.y-c(c(dt*F(30.1))*k));state.radius=c(state.radius-c(c(dt*F(20.1))*k));state.roll=c(c(c(dt*k)*0.2)+state.roll);if(state.radius<=1)state.radius=1;}
 export function camera(){
   const a=c(c(state.phase*Math.PI)*0.001953125),pos=[c(Math.cos(a)*state.radius),state.y,c(Math.sin(a)*state.radius)];
@@ -66,4 +66,4 @@ let last=null;
 // grids (texel coordinates of both layers, brightness; 16.16 fixed point times 256) of the n-th call, n>=1
 export function photoGrids(n){
   if(last&&last.n===n)return last.r;if(n<state.n)reset();while(state.n<n)step();
-  const r=trace(camera(),n*7);last={n,r};return r;}
+  const r=trace(camera(),n*EVENT_GRID);last={n,r};return r;}

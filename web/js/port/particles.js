@@ -2,9 +2,9 @@
 // The random numbers come from the generator that the whole demo shares; random.js knows its state at every emitter call.
 import {add,sub,mul,div} from './fp.js';
 import {addSprite,inSight} from './flares.js';
-import {chop} from './clock.js';
+import {chop,EVENT_GRID,FRAME_TIME} from './clock.js';
 import {nextState,valueOf} from './random.js';
-const TICKS=7,DT=chop(0.1),HALF_DT2=mul(mul(DT,DT),0.5),DRAG=Math.fround(0.01),MAX=1000,RECENT=12,CHECKPOINT=16,f=Math.fround;
+const TICKS=EVENT_GRID,DT=FRAME_TIME,HALF_DT2=mul(mul(DT,DT),0.5),DRAG=Math.fround(0.01),MAX=1000,RECENT=12,CHECKPOINT=16,f=Math.fround;
 const row=(m,r,p)=>add(add(add(mul(m[r*3],p[0]),mul(m[r*3+1],p[1])),mul(m[r*3+2],p[2])),m[9+r]);
 // One emitter. spec: {rate (particles per tick), life (ticks), spread, colour, mass, size, grow (per second), gravity}; seeds[call]: generator state
 export class Emitter{

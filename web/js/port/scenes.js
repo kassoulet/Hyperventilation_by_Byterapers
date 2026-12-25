@@ -23,7 +23,7 @@ function hallu(d,R,tick,previous){
 // The room (callback 0x1f040): 3DS frame as in the hallu room, purple haze
 function room(d,R,tick){stage(d,'0room3',{fog:0,uncleared:true,haze:[0x612b44,0.1,1]}).render(R,'Camera01',halluFrame(tick),tick>K?halluFrame(tick-K):null);}
 // The blob (callback 0x24bac): 3DS frame = scene tick + 100, over a photo, with the beat zoom
-const BLOB_START=58.01471,blobFrom=eventFrame(BLOB_START,K);
+const BLOB_START=58.01471,BLOB_GONE=72.29779,blobFrom=eventFrame(BLOB_START,K);
 const blob=(d,R,tick)=>stage(d,'dmoykk2',{fog:0,backdrop:'keltanai'}).render(R,'Camera01',tick+100,tick>K?tick+100-K:null,null,fovFactor(d.script.events,tick+blobFrom,K));
 // The metaballs (callback 0x24578): five soft balls on circles around the place of the object 'meta' of meta1.3ds, over a photo. Ten 3DS frames per pattern row since row 0x740.
 // The angles are in 1/1024 turns and advance with the timer (0x24698).
@@ -64,7 +64,7 @@ const balls=start=>(d,R,tick)=>{const T=eventFrame(start,K)+tick;stage(d,'ball2'
 function gridAndObject(d,R,tick){swirl1(d,R,tick);stage(d,'morph',{fog:0,over:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}
 // Last swirl (callback 0x25ac8): its own grid, and morph2.3ds in the same way
 function gridAndObject2(d,R,tick){morphBG(d,R,tick);stage(d,'morph2',{fog:0,over:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}
-// emptyLast: the scene's object is removed one frame before the next scene is installed; nothing is drawn, so the buffer still has its picture of two frames before
+// gone: a record removes the scene's object at that time, before the next scene is installed. Nothing is drawn then, so the buffer still has its picture of two frames before
 // feedback, screens: the picture of the frame before is used, see Demo.paint
 const SCENES=[
   {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
@@ -73,9 +73,9 @@ const SCENES=[
   {name:'piikit',start:SPIKES.start,end:SPIKES.end,feedback:true,render(d,R,tick){spikes(d,R,'Camera01',tick,tick>K?tick-K:null);}},
   {name:'piikit2',start:SPIKES.again,end:100.58824,feedback:true,render(d,R,tick){spikes(d,R,'Camera03',tick+spikesAgain,tick>K?tick+spikesAgain-K:spikesLast);}},
   {name:'room',start:44.11765,end:58.01471,render:room},                                                  // also behind the portrait photo
-  {name:'blob',start:BLOB_START,end:HALLU.start,render:blob,emptyLast:true},
+  {name:'blob',start:BLOB_START,end:HALLU.start,render:blob,gone:BLOB_GONE},
   {name:'lava tunnel',start:30.0,end:44.11765,render(d,R,tick){lavaTunnel(d,R,tick);}},               // callback 0x23528
-  {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,Math.ceil(tick/7));}},       // 0x20bc4
+  {name:'photos',start:114.70588,end:128.49675,render(d,R,tick){holeScene(d,R,Math.ceil(tick/K));}},       // 0x20bc4
   {name:'swirl 1',start:128.49675,end:132.74307,render:gridAndObject},
   {name:'swirl',start:132.74307,end:136.71366,render(d,R,tick){swirl2(d,R,(tick+1e-6)/70);}},             // 0x21f28
   {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
@@ -91,7 +91,7 @@ const SCENES=[
 // The scene drawing the frame of tick T, with the scene tick counter 0x10eb9c (reset by the installing record)
 export function sceneAt(events,T,K){
   if(T<=eventFrame(0,K))return {render(){},local:0};                                            // no scene installed yet: black
-  for(const S of SCENES){const from=eventFrame(S.start,K),to=eventFrame(S.end,K);if(T>from&&T<=to)return {render:S.render,feedback:S.feedback,screens:S.screens,empty:S.emptyLast&&T>to-K,local:T-from};}}
+  for(const S of SCENES){const from=eventFrame(S.start,K),to=eventFrame(S.end,K);if(T>from&&T<=to)return {render:S.render,feedback:S.feedback,screens:S.screens,empty:T>eventFrame(S.gone,K),local:T-from};}}
 // Starting times for the player's arrow keys and the test reports
 export const CHAPTERS=[['space',0],['lava tunnel',30.1],['room',44.3],['portrait',51.1],['blob',58.2],['hallu',72.55],['piikit',83.1],['hallu2',86.6],['piikit2',93.7],['metaballs',100.7],['photos',114.9],['swirl',128.6],['balls',143.8],['tv',157.8],['flesh',172.0],['end',185.8]].map(([name,t])=>({name,t}));
 // Everything that draws random numbers (random.js), in the order of the calls within a frame. draws: random numbers per particle
