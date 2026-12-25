@@ -37,11 +37,14 @@ export class Stage{
     return {type:m.map?(m.bump?BUMPED:m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.unlit?UNLIT:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env};}
   // Put the picture of the frame before on the screens. R.needed: null, or a flag per pixel of this picture that somebody will look at (see Demo.paint). Only pixels of the earlier
   // picture that such a pixel shows are asked for; when there are none the earlier picture is not painted at all. This is where a chain of screens in screens ends.
+  // R.partial: the earlier picture is not painted, the one that is there is used, whatever it lacks; R.right then tells which pixels of the new picture are right (null: all).
   fillScreens(R,camera){
     const {fb}=raster,needed=R.needed,shown=new Uint8Array(W*VH);let any=false;
     for(let i=0;i<W*VH;i++)if((fb[i]&0xff000000)===SCREEN&&(!needed||needed[i])){const from=fb[i]&0xffffff;if(from<W*VH){shown[from]=1;any=true;}}
     let before=null;
-    if(any){before=R.known(shown);
+    if(R.partial){const old=R.partial();before=old?.pixels;
+      if(!old||old.right){R.right=new Uint8Array(W*VH).fill(1);for(let i=0;i<W*VH;i++)if((fb[i]&0xff000000)===SCREEN){const from=fb[i]&0xffffff;if(from<W*VH&&!old?.right[from])R.right[i]=0;}}}
+    else if(any){before=R.known(shown);
       if(!before){const polygons=fb.slice(),depth=raster.zb.slice(),{lens,fog,haze}=engine;before=R.earlier(shown);fb.set(polygons);raster.zb.set(depth);Object.assign(engine,{camera,lens,fog,haze});}}
     for(let i=0;i<W*VH;i++)if((fb[i]&0xff000000)===SCREEN){const from=fb[i]&0xffffff,p=before&&from<W*VH?before[from]:0;fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}
   }

@@ -1,6 +1,6 @@
 // pace.mjs [URL]: how evenly the player draws in headless Firefox. Without URL it serves web/ on port 8348 itself. Run it with nothing else heavy on the machine.
 // In every scene: seek, then the gaps between screen refreshes during the first 0.7 s after the seek (first) and the following 3 s. The player draws in the refresh callback, so a slow
-// picture shows as a long gap. Fails when more than 2% of the later gaps of a scene are over 40 ms.
+// picture shows as a long gap. The player may also leave a picture standing while it prepares others, so the pictures that really changed are counted too, with the longest wait for one. Fails when more than 2% of the later gaps of a scene are over 40 ms.
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';
 const WEB = new URL('../web/', import.meta.url).pathname, HTTP = 8348, BIDI = 9348, sleep = ms => new Promise(r => setTimeout(r, ms)); let server = null, url = process.argv[2];
 if (!url) {
@@ -26,9 +26,9 @@ const ev = async e => { const r = await send('script.evaluate', { expression: e,
 const ready = async () => { for (let i = 0; i < 120; i++) { if (await ev('window.demoReady') === true) return true; await sleep(250); } return false; };
 
 await nav(url); check(await ready(), 'player ready'); await ev("document.getElementById('go').click()"); await sleep(2500);
-const gaps = (from, ms) => ev(`new Promise(r=>{const g=[];let a=performance.now(),s=a;${from}(function f(){const n=performance.now();g.push(n-a);a=n;if(n-s<${ms})requestAnimationFrame(f);else r(JSON.stringify(g.sort((x,y)=>x-y)))})()})`).then(JSON.parse);
+const gaps = (from, ms) => ev(`new Promise(r=>{const g=[],p=[];let a=performance.now(),s=a,c=a,was=-1;${from}(function f(){const n=performance.now();g.push(n-a);a=n;if(demo.shown!==was){was=demo.shown;p.push(n-c);c=n;}if(n-s<${ms})requestAnimationFrame(f);else{p.push(n-c);p.sort((x,y)=>x-y);g.sort((x,y)=>x-y);r(JSON.stringify({g,p}))}})()})`).then(JSON.parse);
 for (const [n, t] of [['space', 5], ['lava', 34], ['room', 45], ['portrait', 52], ['blob', 60], ['hallu', 74], ['piikit', 83.2], ['hallu2', 88], ['piikit2', 94.5], ['metaballs', 104], ['photos', 118], ['swirl 1', 129], ['swirl 2', 134], ['halftone', 137.5], ['swirl 3', 140.5], ['balls', 144], ['balls 2', 152], ['tv', 160], ['tv late', 167], ['flesh', 175], ['flesh late', 181]]) {
-  const first = await gaps(`{const s=document.getElementById('seek');s.value=${t * 10};s.dispatchEvent(new Event('input'))}`, 700), g = await gaps('', 3000), slow = g.filter(x => x > 40).length;
-  check(slow <= g.length * 0.02, `${n.padEnd(10)} ${(g.length / 3).toFixed(0)} refreshes/s, median ${g[g.length >> 1].toFixed(0)} ms, 95% ${g[Math.floor(g.length * 0.95)].toFixed(0)}, worst ${g.at(-1).toFixed(0)}, over 40 ms ${slow}/${g.length}; first: ${first.filter(x => x > 40).length} over 40, worst ${first.at(-1).toFixed(0)}`);
+  const { g: first, p: early } = await gaps(`{const s=document.getElementById('seek');s.value=${t * 10};s.dispatchEvent(new Event('input'))}`, 700), { g, p } = await gaps('', 3000), slow = g.filter(x => x > 40).length;
+  check(slow <= g.length * 0.02, `${n.padEnd(10)} ${(g.length / 3).toFixed(0)} refreshes/s, median ${g[g.length >> 1].toFixed(0)} ms, 95% ${g[Math.floor(g.length * 0.95)].toFixed(0)}, worst ${g.at(-1).toFixed(0)}, over 40 ms ${slow}/${g.length}; first: ${first.filter(x => x > 40).length} over 40, worst ${first.at(-1).toFixed(0)}; new pictures ${early.length - 1} in the first 0.7 s, longest wait ${early.at(-1).toFixed(0)} ms; then ${((p.length - 1) / 3).toFixed(0)}/s, ${p.at(-1).toFixed(0)} ms`);
 }
 check(!logs.length, `console errors: ${logs.length} ${logs.slice(0, 3).join(' | ')}`); console.log('load average during the run ' + fs.readFileSync('/proc/loadavg', 'utf8').slice(0, 14)); console.log(fails ? fails + ' check(s) failed' : 'all checks passed'); await stop(fails ? 1 : 0);

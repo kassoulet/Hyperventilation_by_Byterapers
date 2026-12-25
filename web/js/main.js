@@ -7,10 +7,11 @@ const d=new Demo();window.demo=d;
 const cvs=$('c'),ctx=cvs.getContext('2d');
 // playing = what the user wants; the clock runs when that is set and the music is not loading. music: 'none' until the first Play, then 'loading', then 'ready', or 'failed' (the picture then runs without sound)
 let dur=189.5,playing=false,music='none',begun=false,ended=false,tBase=0,wall0=0,cp=null,ac=null,buf=null,seekAt=-1,muted=false,lastDraw=-1,start='';
+const BUDGET=11,MOST=24;                                                     // ms per refresh for painting, of 16.7 at 60 Hz; for a moment after a seek, every second refresh will do
 const now=()=>performance.now()/1000;
 const running=()=>playing&&music!=='loading',cur=()=>running()?Math.min(dur,tBase+(now()-wall0)):tBase;
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-function draw(t){if(t===lastDraw)return;lastDraw=t;d.renderAt(t);ctx.drawImage(d.cv,0,0);}
+function draw(t,playing=false){if(t===lastDraw)return;lastDraw=t;if(playing)d.play(t,BUDGET,MOST);else d.renderAt(t);ctx.drawImage(d.cv,0,0);}
 // reading outputLatency can freeze the page for good in Firefox, so it is not read there; the picture is then early by that (unmeasured) delay
 const FIREFOX=/firefox/i.test(navigator.userAgent),latency=()=>(!FIREFOX&&ac.outputLatency||0)+(ac.baseLatency||0);
 // The module and the player's scripts are fetched as soon as the page opens, so that Play starts quickly; the AudioContext may only be created by a click or key.
@@ -90,7 +91,7 @@ addEventListener('keydown',e=>{const k=e.key;const big=e.shiftKey?10:5;
   else if(k==='Home')seek(0);else if(k==='End')seek(dur-1);else if(k==='f'||k==='F')$('fs').click();
   else if((k==='c'||k==='C')&&!cc.disabled)setCrt(!crtOn);
   else if(k==='m'||k==='M'){muted=!muted;cp&&cp.setVol(muted?0:1);}});
-function loop(){const t=cur();if(!drag)sk.value=Math.round(t*10);$('tm').textContent=fmt(t)+' / '+fmt(dur);if(running())draw(t);if(music==='failed'&&t>=dur)finish();requestAnimationFrame(loop);}
+function loop(){const t=cur();if(!drag)sk.value=Math.round(t*10);$('tm').textContent=fmt(t)+' / '+fmt(dur);if(running())draw(t,true);if(music==='failed'&&t>=dur)finish();requestAnimationFrame(loop);}
 await d.load(p=>{start='Loading '+Math.round(p*100)+'%';if(music==='none')sync();});
 dur=d.xm.length;sk.max=Math.round(dur*10);window.demoReady=true;window.music=()=>music;
 start='Click or press Space to start (sound on)';sync();
