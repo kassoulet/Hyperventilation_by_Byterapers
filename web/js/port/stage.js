@@ -1,7 +1,7 @@
 // stage.js - one 3DS scene of the demo drawn as the original does (0x31148, 0x2ae88, 0x31180): the exact chain scene3d.js -> geometry.js -> raster3d.js -> flares.js, copied into the player's picture.
 import {W,VY,VH} from '../engine.js';
 import {div,mul,sub} from './fp.js';
-import {Raster3D,hazeTable} from './raster3d.js';
+import {Raster3D,hazeTable,SCREEN} from './raster3d.js';
 import {Engine3D} from './geometry.js';
 import {OriginalScene} from './scene3d.js';
 import {drawFlares} from './flares.js';
@@ -19,9 +19,11 @@ function slopes(im){
   return table;}
 const HERE=new Float32Array([1,0,0,0,1,0,0,0,1,0,0,0]);
 const NO_FILE={nodes:[],byName:{},cams:{},lights:{},materials:{},ambient:[0,0,0]};
+// Material whose name starts with 'feedback' (0x2c579): shows the picture of the frame before; the coordinates reach over 317.5 x 197.5 pixels of it
+const SCREEN_PICTURE={screen:true,w:317.5,h:197.5};
 export class Stage{
   // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code;
-  //   over: draw on what R.fb holds; uncleared, backdrop (picture name): see render(); haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
+  //   over: draw on what R.fb holds; uncleared, backdrop (picture name): see render(); screens: has faces that show the picture of the frame before; haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
   //   surface(scene,stage): function(frame) giving {mesh,at} to draw instead of the meshes of the file. sc: the 3DS file, or null
   constructor(sc,images,look){
     sc=sc||NO_FILE;
@@ -30,8 +32,19 @@ export class Stage{
     this.load=load;this.surface=look.surface&&look.surface(this.scene,this);
     for(const [start,set] of Object.entries(look.lights||{}))for(const L of this.scene.lights)if(L.name.startsWith(start))Object.assign(L,set);}
   material(m,load){
+    if(/^feedback/i.test(m.name||''))return {type:TEXTURED,shade:PLAIN,twoSided:m.twoside,screen:true,tex:SCREEN_PICTURE};
     const env=load(m.refl);if(m.bump)env.bump=slopes(this.images[m.bump.replace(/\.[a-z]+$/i,'').toLowerCase()+'idx']);
     return {type:m.map?(m.bump?BUMPED:m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.unlit?UNLIT:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env};}
+  // Put the picture of the frame before on the screens. R.needed: null, or a flag per pixel of this picture that somebody will look at (see Demo.paint). Only pixels of the earlier
+  // picture that such a pixel shows are asked for; when there are none the earlier picture is not painted at all. This is where a chain of screens in screens ends.
+  fillScreens(R,camera){
+    const {fb}=raster,needed=R.needed,shown=new Uint8Array(W*VH);let any=false;
+    for(let i=0;i<W*VH;i++)if((fb[i]&0xff000000)===SCREEN&&(!needed||needed[i])){const from=fb[i]&0xffffff;if(from<W*VH){shown[from]=1;any=true;}}
+    let before=null;
+    if(any){before=R.known(shown);
+      if(!before){const polygons=fb.slice(),depth=raster.zb.slice(),{lens,fog,haze}=engine;before=R.earlier(shown);fb.set(polygons);raster.zb.set(depth);Object.assign(engine,{camera,lens,fog,haze});}}
+    for(let i=0;i<W*VH;i++)if((fb[i]&0xff000000)===SCREEN){const from=fb[i]&0xffffff,p=before&&from<W*VH?before[from]:0;fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}
+  }
   // camera: name of a camera of the file, or a camera as lookAt() returns it. frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
   render(R,view,frame,previous,between,zoom){
     const {scene,look}=this,camera=typeof view==='string'?scene.camera(view,frame,zoom):view,per=div(1,camera.far);
@@ -44,6 +57,7 @@ export class Stage{
     // With a backdrop the callback copies a picture into the buffer first instead.
     const under=look.over?R.fb.subarray(VY*W):look.backdrop?this.images[look.backdrop].d:R.under;R.holes=0;
     if(look.uncleared||under)for(let i=0;i<W*VH;i++)if(raster.zb[i]===0xffff){if(look.uncleared)R.holes++;if(under){const p=under[i];raster.fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}}
+    if(look.screens)this.fillScreens(R,camera);
     if(between)between(engine);
     drawFlares(engine,scene.flaresAt(frame),this.images);
     for(let i=0,o=VY*W;i<W*VH;i++,o++){const p=raster.fb[i];R.fb[o]=(p&0xff00ff00)|(p&255)<<16|(p>>16&255);}

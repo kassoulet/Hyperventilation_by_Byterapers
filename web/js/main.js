@@ -1,6 +1,6 @@
 // main.js - player: canvas 320x240 shown 4:3 (square pixels in VESA 320x240), music via libopenmpt (chiptune3), pause + seek anywhere.
 import {Demo} from './demo.js';
-import {SCENES} from './scenes.js';
+import {CHAPTERS,chapterAt} from './port/scenes.js';
 const TEST=new URLSearchParams(location.search).has('test');window.demoTest=TEST;
 const $=id=>document.getElementById(id);
 const d=new Demo();window.demo=d;
@@ -64,7 +64,7 @@ cvs.ondblclick=()=>$('fs').click();
 addEventListener('keydown',e=>{const k=e.key;const big=e.shiftKey?10:5;
   if(e.target===sk&&(k==='ArrowLeft'||k==='ArrowRight'))e.preventDefault();   // else the range input also steps its own value and re-seeks
   if(k===' '){e.preventDefault();toggle();}else if(k==='ArrowLeft'){seek(cur()-big);}else if(k==='ArrowRight'){seek(cur()+big);}
-  else if(k==='ArrowUp'||k==='ArrowDown'){const t=cur();const i=SCENES.findIndex(s=>t>=s.t0&&t<s.t1);const j=Math.max(0,Math.min(SCENES.length-1,i+(k==='ArrowUp'?-1:1)));seek(SCENES[j].t0+0.01);}
+  else if(k==='ArrowUp'||k==='ArrowDown'){const j=Math.max(0,Math.min(CHAPTERS.length-1,chapterAt(cur())+(k==='ArrowUp'?-1:1)));seek(CHAPTERS[j].t+0.01);}
   else if(k==='Home')seek(0);else if(k==='End')seek(dur-1);else if(k==='f'||k==='F')$('fs').click();
   else if((k==='c'||k==='C')&&!cc.disabled)setCrt(!crtOn);
   else if(k==='m'||k==='M'){muted=!muted;cp&&cp.setVol(muted?0:1);}});

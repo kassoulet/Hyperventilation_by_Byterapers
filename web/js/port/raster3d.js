@@ -3,6 +3,7 @@
 // Screen positions, colours and depth are 16.16 integers stepped along edges and spans; every float operation is rounded as the original's x87 does (fp.js).
 import {add,sub,mul,div} from './fp.js';
 import {chop} from './clock.js';
+export const SCREEN=0x5c000000;                                             // the engine leaves the top byte of its colours 0
 const FIX=65536,SUBPIX=1/65536,SPAN=16,BIG=30<<16;
 const toInt=v=>Math.abs(v)<2**31?Math.trunc(v):-(2**31);                       // fistp: a value that does not fit becomes 0x80000000 (extrapolated span ends)
 const ceilFix=v=>(v+0xffff)&0xffff0000;                                     // 16.16 -> next whole pixel, still 16.16
@@ -27,6 +28,8 @@ export class Raster3D{
   // P: vertex pool; v0..v2: vertex numbers; uv: [u0,v0,u1,v1,u2,v2] at offset o; back: the face is seen from behind (corner order reversed, 0x42fdd)
   // lit: gouraud light times texel; otherwise the texel alone (0x5b89c, 0x5bdf7)
   // tex: {data (rows of 256 bytes) + pal (256 * 0xRRGGBB), or rgb (rows of 256 * 0xRRGGBB, inner loops 0x5abab/0x5a65c), uMask, vMask, w, h}
+  // or screen: true: shows the finished picture of the frame before (rows of 320), unlit and always in perspective (0x42f04, 0x60e00). What is stored is not the colour but the
+  // number of the pixel, with the top byte SCREEN; Stage.render puts the colours in
   // env: null, or a second texture that is averaged with the first, unlit and always in perspective (0x43710, 0x5e77c); its coordinates are given per vertex in P.envU, P.envV
   triangle(P,v0,v1,v2,uv,o,back,tex,lit=true,env=null){
     this.lit=lit;this.env=env;
@@ -35,7 +38,7 @@ export class Raster3D{
     const a=V[0],b=V[1],c=V[2],bcy=sub(P.sy[b],P.sy[c]),acy=sub(P.sy[a],P.sy[c]);
     const det=sub(mul(sub(P.sx[a],P.sx[c]),bcy),mul(sub(P.sx[b],P.sx[c]),acy));if(det===0)return;
     this.bcy=bcy;this.acy=acy;this.invDet=div(1,det);
-    const persp=env!==null||Math.max(px[0],px[1],px[2])-Math.min(px[0],px[1],px[2])>BIG||Math.max(py[0],py[1],py[2])-Math.min(py[0],py[1],py[2])>BIG;
+    const persp=env!==null||tex.screen===true||Math.max(px[0],px[1],px[2])-Math.min(px[0],px[1],px[2])>BIG||Math.max(py[0],py[1],py[2])-Math.min(py[0],py[1],py[2])>BIG;
     for(let k=0;k<3;k++){const q=o+(back?2-k:k)*2;u[k]=mul(mul(uv[q],tex.w),FIX);v[k]=mul(mul(uv[q+1],tex.h),FIX);
       if(persp){u[k]=mul(u[k],P.iz[V[k]]);v[k]=mul(v[k],P.iz[V[k]]);}}
     if(env)for(let k=0;k<3;k++){const i=V[k];this.eu[k]=mul(mul(mul(P.envU[i],env.w),FIX),P.iz[i]);this.ev[k]=mul(mul(mul(P.envV[i],env.h),FIX),P.iz[i]);}
@@ -46,7 +49,7 @@ export class Raster3D{
     this.right.i=top;this.left.i=top;
     let n;do n=this.rightEdge(P);while(n<=0);this.right.rows=n>>>16;
     do n=this.leftEdge(P,persp);while(n<=0);this.left.rows=n>>>16;
-    if(env)this.fillBlended(P,y0,y1-y0,tex,env);else if(persp)this.fillPerspective(P,y0,y1-y0,tex);else this.fillAffine(P,y0,y1-y0,tex);
+    if(env)this.fillBlended(P,y0,y1-y0,tex,env);else if(tex.screen)this.fillScreen(P,y0,y1-y0);else if(persp)this.fillPerspective(P,y0,y1-y0,tex);else this.fillAffine(P,y0,y1-y0,tex);
   }
   gradient(qa,qb,qc){return mul(sub(mul(sub(qa,qc),this.bcy),mul(sub(qb,qc),this.acy)),this.invDet);}      // d/dx of a value given at the three corners
   // Next edge on the right side (corners in decreasing order). Returns its height in 16.16; when it is not positive the edge keeps its old values.
@@ -126,6 +129,31 @@ export class Raster3D{
         for(let left=n>>>16;left>0;left-=SPAN){
           u=add(u,gu16);v=add(v,gv16);iz=add(iz,gz16);w=div(1,iz);const u1=toInt(mul(u,w)),v1=toInt(mul(v,w));
           this.pixels(o,Math.min(left,SPAN),u0,v0,(u1-u0|0)>>4,(v1-v0|0)>>4,tex);o+=SPAN;u0=u1;v0=v1;
+        }
+      }
+      if(--height===0)return;this.nextRow(P,true);
+    }
+  }
+  // As fillPerspective, with a picture of 320 pixels a row (0x611bd). Column and row advance with 32-bit fractions, so nothing is lost by dividing the 16-pixel step. The carry of the
+  // row's fraction is used one pixel late (the first one twice), as the loop computes it before the addition it belongs to. The address starts 64 pixels to the right (add ecx,0x100).
+  fillScreen(P,y,height){
+    const L=this.left,[a,b,c]=this.vert,{u:U,v:V,fb,zb,rows}=this,dz=Math.trunc(this.gradient(P.depth[a],P.depth[b],P.depth[c]));
+    const gu=this.gradient(U[0],U[1],U[2]),gv=this.gradient(V[0],V[1],V[2]),gz=this.gradient(P.iz[a],P.iz[b],P.iz[c]);
+    for(;;y++){
+      const x0=ceilFix(L.x),n=(ceilFix(this.right.x)-x0)|0;
+      if(n>0&&rows&&!rows[y])this.depthOnly(y*this.w+(x0>>16),n>>>16);
+      else if(n>0){
+        const pre=((x0-L.x)|0)*SUBPIX;let u=add(mul(gu,pre),L.u),v=add(mul(gv,pre),L.v),iz=add(mul(gz,pre),L.iz),w=div(1,iz),o=y*this.w+(x0>>16),z=L.z;
+        let u0=toInt(mul(u,w)),v0=toInt(mul(v,w));
+        for(let left=n>>>16;left>0;left-=SPAN){
+          u=add(u,gu*SPAN);v=add(v,gv*SPAN);iz=add(iz,gz*SPAN);w=div(1,iz);const u1=toInt(mul(u,w)),v1=toInt(mul(v,w)),du=u1-u0|0,dv=v1-v0|0;
+          const rowStep=dv>>20,rowPart=(dv&0xfffff)*4096,first=(v0&0xffff)*65536;                       // whole rows and 0.32 fraction per pixel; start fraction
+          const early=first+rowPart>=2**32?1:0;
+          for(let k=0,m=Math.min(left,SPAN);k<m;k++,o++,z=(z+dz)|0){
+            const depth=(z>>>6)&0xffff;if(depth>=zb[o])continue;zb[o]=depth;
+            const column=(u0>>16)+Math.floor(((u0&0xffff)*16+du*k)/2**20),line=(v0>>16)+(k?rowStep*k+early+Math.floor((first+rowPart*(k-1))/2**32):0);
+            fb[o]=SCREEN|(line*320+column&0xffff)+64;}
+          u0=u1;v0=v1;
         }
       }
       if(--height===0)return;this.nextRow(P,true);

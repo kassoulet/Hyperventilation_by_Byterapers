@@ -84,6 +84,8 @@ function wrapUV(uv,o){                                                      // 0
   const lo=Math.min(uv[o],uv[o+2],uv[o+4]),hi=Math.max(uv[o],uv[o+2],uv[o+4]),span=sub(hi,lo);if(!(span>1.2))return;
   const k=Math.ceil(span);for(let c=0;c<6;c+=2)if(Math.abs(uv[o+c])<=0.001)uv[o+c]=add(uv[o+c],k);
 }
+// 0x32e00: faces that show the previous picture take the absolute coordinates, and only the fraction of those above the limit
+const screenUV=(uv,o)=>{for(let c=o;c<o+6;c++){const a=Math.abs(uv[c]);uv[c]=a>1.01?a-Math.floor(a):a;}};
 // 0x32e80: 'face map' materials put one picture on a quad; the corners follow from the face's parity and edge flags, both taken at its new position in the list
 const quadCorners=(i,edges)=>!(i&1)?[1,0,0,0,0,1]:edges===3?[1,0,0,1,1,1]:[1,1,1,0,0,1];
 function buildMesh(obj,materialOf){                                         // 0x2d261
@@ -98,7 +100,7 @@ function buildMesh(obj,materialOf){                                         // 0
   const mesh={nv,nf,pos,nrm,faces:new Int32Array(nf*3),uv:new Float32Array(nf*6),plane:new Float32Array(nf*4),coplanar:new Uint8Array(nf),rest:[0,1,2].flatMap(r=>[rows[r],rows[3+r],rows[6+r]]),material:[],source:new Int32Array(nf)},used=new Uint8Array(nf);
   let out=0;
   const put=i=>{used[i]=1;for(let k=0;k<3;k++){const v=F[i*3+k];mesh.faces[out*3+k]=v;mesh.uv[out*6+k*2]=obj.uv?obj.uv[v*2]:0;mesh.uv[out*6+k*2+1]=obj.uv?-obj.uv[v*2+1]:0;}
-    wrapUV(mesh.uv,out*6);wrapUV(mesh.uv,out*6+1);const mat=materialOf(obj.faceMatFull[i]);mesh.material.push(mat);
+    const mat=materialOf(obj.faceMatFull[i]);mesh.material.push(mat);if(mat.screen)screenUV(mesh.uv,out*6);else{wrapUV(mesh.uv,out*6);wrapUV(mesh.uv,out*6+1);}
     if(mat.faceMap)mesh.uv.set(quadCorners(out,obj.fflags[out]&7),out*6);mesh.source[out]=i;out++;};
   for(let first=0;first<nf;first++){
     if(used[first])continue;const start=out,p=flat[first];put(first);

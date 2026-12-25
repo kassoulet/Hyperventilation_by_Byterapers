@@ -388,10 +388,9 @@ ranges animated by the scene code:
 lights a quarter-period apart, which makes the light run down the
 corridor. That animation is not in the 3DS files. The original's rule
 (0x45e50, <code>lightAt</code> in <code>web/js/port/scene3d.js</code>)
-is half a sine over 50 3DS frames, then dark for 50; the scenes still on
-the old engine replay samples of it
-(<code>web/assets/lightanim.json</code>). The <code>morph2</code> flesh
-scene never calls the lighter, so the port draws it unlit.</p>
+is half a sine over 50 3DS frames, then dark for 50. The
+<code>morph2</code> flesh scene never calls the lighter, so the port
+draws it unlit.</p>
 <h3 id="haze-holes-and-feedback-in-the-exact-scenes">Haze, holes and
 feedback in the exact scenes</h3>
 <ul>
@@ -406,6 +405,9 @@ in turn.</li>
 <li><strong>Spikes room</strong>: each frame adds the previous finished
 picture at half size and half brightness into the top left quarter, so
 the pictures nest into each other.</li>
+<li><strong>Television sets</strong>: the screens show the previous
+finished picture, 317.5 x 197.5 pixels of it, unlit. The sets on the
+screens show the picture before that one, and so on.</li>
 <li><strong>Balls</strong>: the camera is not driven by time but by the
 music, 12.5 keyframes per pattern row.</li>
 </ul>
@@ -544,8 +546,9 @@ kaari02 (44v/80f), kaari03 (44v/80f), kaari04 (44v/80f)</li>
 <ul>
 <li>meshes: 16, vertices 488, triangles 711; lights: 4; cameras:
 Camera01</li>
-<li>materials: 6ENVI -&gt; ENVPLANE.BMP; FEEDBACK -&gt; flat colour;
-GRID -&gt; 0IKKUNA.BMP</li>
+<li>materials: 6ENVI -&gt; ENVPLANE.BMP; FEEDBACK -&gt; the previous
+frame (a material whose name starts with 'feedback' is a screen); GRID
+-&gt; 0IKKUNA.BMP</li>
 <li>largest meshes: box (216v/300f), putki (48v/96f), Object (24v/43f),
 tv01 (24v/43f), Object01 (24v/43f), Object02 (24v/43f)</li>
 </ul>
@@ -758,12 +761,11 @@ placeholder node (8 vertices) and a camera.</li>
 with three moving 1/r attractors, bit-exact (README, asm sections 11 and
 49).</li>
 <li><strong>Animated lights, particles, flares</strong>: light-range
-animation of the corridor is sampled from the original
-(<code>re/lightdump.py</code>, <code>web/assets/lightanim.json</code>),
-not in the 3DS; particle initial states are <code>rand()</code>-driven
-in the original and dumped from the emulator for the port
-(<code>pseeds*.json</code>); lens/glow flares use
-<code>lens.png</code>/<code>Glow.png</code>.</li>
+animation of the corridor is computed by a rule in the code (0x45e50),
+not in the 3DS; particle start values are <code>rand()</code>-driven in
+the original; the port replays the generator's state at every emitter
+call of the reference run (<code>pseeds*.json</code>); lens/glow flares
+use <code>lens.png</code>/<code>Glow.png</code>.</li>
 <li><strong>Lookup tables</strong>: the 8-bit mappers' depth/fog tables
 (64 rows x 256, colour -&gt; colour*(1-w)+fog<em>w, w =
 .1+.9</em>row/63, fog (97,43,68), installed at the room's start) are
@@ -1625,10 +1627,10 @@ running under emulation, every 5 s) and
 <code>shots/contact_port.png</code> (the port) and the side-by-side
 <code>shots/compare_all.png</code> (left = port, right = original). Mean
 absolute error of the first version over those 37 frames: 50.9 / 255;
-today the normal player is at 1.07 / 255 over all 1858 displayed frames,
-1717 of them exact (README): the structure (scene order, timing,
-sprites, camera paths, objects) matches; everything is exact except the
-tv scene, which is only an approximation.</p>
+today the normal player is at 0.00 / 255 over all 1858 displayed frames,
+1858 of them exact (README): the structure (scene order, timing,
+sprites, camera paths, objects) matches, and no pixel of the compared
+frames differs.</p>
 <h3 id="halftone-scene-1369-1398-s---fully-reversed">Halftone scene
 (136.9-139.8 s) - fully reversed</h3>
 <p>Two 41x26 vertex layers (<code>mefis</code>, <code>forcemao</code>)

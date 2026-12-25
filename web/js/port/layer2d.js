@@ -51,8 +51,8 @@ export function addHalfPicture(fb,picture){
       fb[o]=top<<24|sat(((p>>16)&255)+((s>>17)&127))<<16|g<<8|sat((p&255)+((s>>1)&127));top=g;}
   }
 }
-// centre of a sprite record: -1 / -2 in a coordinate mean the left or top / right or bottom edge (0x22145)
-const centre=(v,size,limit)=>v===-1?size/2:v===-2?limit-size/2:v;
+// centre of a sprite record: -1 / -2 in a coordinate mean the left or top / right or bottom edge; whole numbers (0x22145)
+const centre=(v,size,limit)=>v===-1?size>>1:v===-2?limit-(size>>1):v;
 // Everything the updater draws at tick T. jitter(id) returns the random numbers of this frame for the shaking sprites: {x,y,flicker 0..255} or null.
 export function drawLayer(fb,script,tex,T,K,jitter){
   const {nodes,fader}=layerAt(script.events,T,K);

@@ -1,11 +1,11 @@
 // scenes.js - scenes whose background and 2D layer follow the original's code. start/end: song time (s) of the script records that install and replace the callback.
-import {isoBalls,lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from '../scenes.js';
+import {isoBalls,lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from './grids.js';
 import {chop,eventFrame,fovFactor,EVENT_GRID} from './clock.js';
 import {evalTrack,lookAt} from './scene3d.js';
 import {Stage} from './stage.js';
 import {IsoSurface} from './isosurface.js';
-import {mul} from './fp.js';
-import {Emitter,drawParticles,SPARKS,DUST,FOUNTAIN} from './particles.js';
+import {add,sub,mul} from './fp.js';
+import {Emitter,drawParticles,SPARKS,DUST,FOUNTAIN,CONFETTI} from './particles.js';
 const K=EVENT_GRID,stages={},stage=(d,file,look)=>stages[file]??=new Stage(d.sc3[file]?.sc,d.tex,look);
 // Spikes room, piikit2.3ds (callback 0x1f45c): the 3DS frame is the number of ticks since its first installation, also when it comes back at 93.5 s. The previous frame matters for the lights only.
 const SPIKES={start:82.94118,end:86.47059,again:93.52941},spikesFrom=eventFrame(SPIKES.start,K),spikesLast=eventFrame(SPIKES.end,K)-spikesFrom,spikesAgain=eventFrame(SPIKES.again,K)-spikesFrom;
@@ -37,6 +37,14 @@ function metaballs(d,R,tick){
     const surface=new IsoSurface(16,45,d.mc,false,stage.material({map:'isomap',refl:'envi2',unlit:true},stage.load)),place=scene.meshes.meta;
     return frame=>{surface.sample(metaBalls(surface.half,stage.tick));return {mesh:surface.build(),at:evalTrack(place.pos,frame)};};}});
   S.tick=tick;S.render(R,'Camera01',(d.songRow((T-K)/70)-META_ROW)*10,null,null,fovFactor(d.script.events,T,K));}
+// The television sets (callback 0x215b8), tvfin.3ds: the screens show the picture of the frame before. Particles start 15 units above, below, left and right of the camera and fly the way it looks (0x21670).
+const TV_START=157.77983;
+function tv(d,R,tick){
+  const S=stage(d,'tvfin',{fog:1,screens:true}),camera=call=>S.scene.camera('Camera01',call*K);
+  const confetti=d.confetti??=new Emitter(CONFETTI,d.pseeds.tv,
+    (call,rand,i)=>{const {view,pos}=camera(call),axis=i&2?0:3,move=i&1?add:sub;return [0,1,2].map(k=>move(pos[k],mul(view[axis+k],15)));},
+    (call,rand)=>{const {view}=camera(call),v=[0,1,2].map(k=>add(mul(rand()%256,1/512),add(view[6+k],-0.25))),speed=add(mul(rand()%1000,0.04),1);return v.map(c=>mul(c,speed));});
+  S.render(R,'Camera01',tick,tick>K?tick-K:null,engine=>drawParticles(engine,confetti,Math.floor(tick/K),d.tex.particle));}
 // The flesh (callback 0x239bc): ten balls rise and fall at their own speeds and come back at a random place (recorded, see isoBalls), with a fountain of sparks
 const FLESH_START=171.89748,FLESH_FOV=mul(chop(78*Math.PI),1/180);
 const fleshCamera=lookAt([0,0,-1000],[2,2,0],0,FLESH_FOV,5000);
@@ -55,7 +63,8 @@ function gridAndObject(d,R,tick){swirl1(d,R,tick);stage(d,'morph',{fog:0,over:tr
 // Last swirl (callback 0x25ac8): its own grid, and morph2.3ds in the same way
 function gridAndObject2(d,R,tick){morphBG(d,R,tick);stage(d,'morph2',{fog:0,over:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}
 // emptyLast: the scene's object is removed one frame before the next scene is installed; nothing is drawn, so the buffer still has its picture of two frames before
-export const EXACT=[
+// feedback, screens: the picture of the frame before is used, see Demo.paint
+const SCENES=[
   {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
   {name:'hallu',start:HALLU.start,end:HALLU.end,render(d,R,tick){hallu(d,R,tick,tick>K?tick-K:null);}},
   {name:'hallu2',start:HALLU.again,end:HALLU.last,render(d,R,tick){hallu(d,R,tick+halluAgain,tick>K?tick+halluAgain-K:halluLast);}},
@@ -70,12 +79,17 @@ export const EXACT=[
   {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
   {name:'swirl 3',start:139.80189,end:143.66219,render:gridAndObject2},
   {name:'metaballs',start:META_START,end:114.70588,render:metaballs},
+  {name:'tv',start:TV_START,end:FLESH_START,screens:true,render:tv},
   {name:'flesh',start:FLESH_START,end:185.79454,render:flesh},
+  {name:'end',start:185.79454,end:1000,render(d,R){R.fb.fill(0xffffffff);}},                             // after the script's last record; not in the reference run
   {name:'balls',start:143.66219,end:147.1916,render:balls(143.66219)},
   {name:'balls 2',start:149.94895,end:157.77983,render:balls(149.94895)},
   {name:'halftone 2',start:147.1916,end:149.94895,render(d,R,tick){force(d,R,tick/70);}},
 ];
-// scene drawing the frame of tick T and the scene tick counter 0x10eb9c (reset by the installing record), or null
-export function exactSceneAt(events,T,K){
+// The scene drawing the frame of tick T, with the scene tick counter 0x10eb9c (reset by the installing record)
+export function sceneAt(events,T,K){
   if(T<=eventFrame(0,K))return {render(){},local:0};                                            // no scene installed yet: black
-  for(const S of EXACT){const from=eventFrame(S.start,K),to=eventFrame(S.end,K);if(T>from&&T<=to)return {render:S.render,feedback:S.feedback,empty:S.emptyLast&&T>to-K,local:T-from};}return null;}
+  for(const S of SCENES){const from=eventFrame(S.start,K),to=eventFrame(S.end,K);if(T>from&&T<=to)return {render:S.render,feedback:S.feedback,screens:S.screens,empty:S.emptyLast&&T>to-K,local:T-from};}}
+// Starting times for the player's arrow keys and the test reports
+export const CHAPTERS=[['space',0],['lava tunnel',30.1],['room',44.3],['portrait',51.1],['blob',58.2],['hallu',72.55],['piikit',83.1],['hallu2',86.6],['piikit2',93.7],['metaballs',100.7],['photos',114.9],['swirl',128.6],['balls',143.8],['tv',157.8],['flesh',172.0],['end',185.8]].map(([name,t])=>({name,t}));
+export const chapterAt=t=>CHAPTERS.findLastIndex(c=>c.t<=t);

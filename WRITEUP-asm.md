@@ -283,7 +283,7 @@ Same 41x26 vertex grid and cell filler (0x34db4) as section 15, with two layers 
     ph = .3 sin(.3 r+.003 t) + .64 sin(.3 r+.004 t) + .07 t
     U2 = cos(ph) A2 + sin(ph) B2 + 256 sin(.003 t)      V2 = -sin(ph) A2 + cos(ph) B2 + 256 sin(.005 t)
 
-stored as trunc(v*65536)<<8 (int32 wrap). **The x87 is in single precision with chop rounding** (control word PC=24 bits, RC=truncate): every + - * / sqrt result is truncated to a float32, sin/cos are not. Emulating that (`c()` in `scenes.js`) makes 92% of the vertices bit-exact, the rest differ by under 1e-4 texel; with round-to-nearest doubles nearly all of them were off by a few 1/65536.
+stored as trunc(v*65536)<<8 (int32 wrap). **The x87 is in single precision with chop rounding** (control word PC=24 bits, RC=truncate): every + - * / sqrt result is truncated to a float32, sin/cos are not. Emulating that (`c()` in `grids.js`) makes 92% of the vertices bit-exact, the rest differ by under 1e-4 texel; with round-to-nearest doubles nearly all of them were off by a few 1/65536.
 
 Blending is per 8x8 block: v = trunc(63 L/(a^2+b^2+L)) & 63 with L = 15000 cos(.034 t+3.0159)+17000, a = 100 cos(.11 t)+x-160, b = 90 sin(.093 t)+y-100 (x,y = the block's top-left pixel). The table at [0x137df0] holds 32 discs of radius (32-e)*.17 (distance from (4,4) to the pixel centre) followed by their 32 inverses; entry v selects, per pixel, layer A's palette (0) or layer B's (1). Verified against the emulator at 138.0 s: layers and mask table 100%, composite exact except under the lyric sprites.
 
@@ -457,7 +457,9 @@ Swirl 1 grid clock (128.6-132.9 s): fitting the grid's tick against reference fr
 
 Metaballs camera frame (100.7-114.9 s): the camera/object frame is `(order*64 + row - 0x740) * 10` of the song position the callback reads; reading the position 0.3 s before the frame time (a plateau from 0.3 to 0.35 s, the position moves in row steps) instead of at the frame time takes 102.5 s from 20 to 7 and leaves 107.5 s (3) and 112.5 s (8) unchanged. The balls scene (143.8-157.8 s) fits 0.2 s for the same read (0.1 s before: 147.5 s 23 -> 17, 152.5 s 23 -> 16; 0.3 s gives 14 and 19); the lag of the song position the original sees is evidently scene dependent (DSMI's buffer position, double-buffered pages), so both are fitted per scene.
 
-## 39. The tv scene's bokeh particles (emitter 0x21800)
+## 39. The tv scene's bokeh particles (emitter 0x21670)
+
+*History: the fits below belong to the old approximate engine. The scene is exact since 2026-12-25, see section 61.*
 
 The cyan bokeh of the tv scene (158.0-172 s) is the same particle system as the hallu one, with another emitter (`0x21800`, found by tracing the rand() callers from a checkpoint at 160 s): 14 particles per 7-tick frame, positions at the corners of a quad around the emitter, colour/velocity from 8 rand() calls, life 120, size 2, gravity (0,+40,0) on the original's y. The 1974 initial states are dumped from the emulator (`assets/pseeds_tv.json`) and aged with the shared update (`ageParts`), drawn one frame behind the emitter. Mean error 10.65 -> 10.657 (neutral: 162.5 15.9 -> 17.4, 167.5 12.7 -> 11.5); the remaining tv error is the wall: the box has no UV chunk, and a planar mapping at 1/400 per unit reproduces the reference's cell size (visibly closer) but scores 0.02 worse, so it is not adopted; the FEEDBACK screens (previous frame shown on the tv faces) are still flat colour. Credits timing: the reference shows "MR.SEX GURDAN" about 0.4 s later than the port at 162.5 (sampled every 0.4 s from 160.4 to 168), a scene time offset sweep (-0.4..+0.4 s) was flat (14.4-16.5), so the cause is not the camera clock.
 
@@ -481,6 +483,8 @@ Render 0x25ac8: grid 0x25738 (4 attractors at 0x106644, stride 0x1c; cosines of 
 - **Clock.** The grab is the render of the 21-tick ring: ticks 126/476/826 at the boundaries 102.5/107.5/112.5 s become 112/469/826 (ball phases fitted exactly on all three), the blur of that call (no 0.3 s offset) and the song row read 0.1 s before it. 102.5 s 6.8 -> 2.0, 107.5 s 4.1 -> 0.5, 112.5 s 8.8 -> 1.4; mean 3.71 -> 3.28.
 
 ## 36. The tv feedback faces (157.8-171.9 s)
+
+*History, see section 61 for the mapper itself.*
 
 Hooking the mapper's texel fetch (0x611d1, variant 0 of 0x60e00) in the emulator at 162.5 s: the texel coordinates the port computes (u*317.5, v*197.5, own face UVs, 320-wide linear buffer) are the original's, but the mapper's texture base is the other buffer + 0x100 bytes (`add ecx, 0x100` at 0x61235), i.e. every fetch is 64 pixels further along the linear buffer: golden pixel == `A[e+64]` exactly on the 17579 recorded hits. Besides, the shown buffer is the render of the 21-tick ring and the feedback texture is the render 7 ticks before it (alternating pages, checked from the buffers at 11354/11361/11368), so the nested render is requested at the ring time minus 7 ticks without applying the ring shift a second time (before, it had the same camera as the outer frame). 162.5 s 8.8 -> 4.2, 167.5 s 7.3 -> 4.4; mean 3.28 -> 3.08. What is left in the monitors is a texel-exact comparison problem: the interior is bit-exact A, so any sub-pixel mismatch of the port's rasteriser against the original's fixed-point stepping shows up as noise.
 
@@ -550,7 +554,7 @@ Probe (not adopted): shifting the flesh main-texture u by a constant helps each 
 
 ## 49. Lava tunnel, bit-exact (0x23528 / 0x23350)
 The float model of section 11 (with an empirical gamma 1.45 to mimic the darkness) is replaced by the original's integer pipeline. Grid 0x23350: three attractors, centres `cos((tick+ph)*f*pi)*{150,90}+{160,100}`, every x87 operation rounded to single with chop
-(`c()` in `scenes.js`); per vertex `u = i*524288 + sum(dx*s/(r2+500))`, shade starts at 4194303.0 and is multiplied by `(r2+500+5000)/15000` when below 1; both are stored `fistp`-truncated and `<<8`. The 8-bit cell filler 0x34db4 samples the 256x256 index texture
+(`c()` in `grids.js`); per vertex `u = i*524288 + sum(dx*s/(r2+500))`, shade starts at 4194303.0 and is multiplied by `(r2+500+5000)/15000` when below 1; both are stored `fistp`-truncated and `<<8`. The 8-bit cell filler 0x34db4 samples the 256x256 index texture
 (`forcemap`, palette indices kept in `forcemapidx.png`), then 0x34fb2 maps `LUT[row][texel]`, a table of `palette*row>>6` (row = shade interpolated bilinearly inside each 8x8 cell in int32). The "darker and more saturated" look was simply `row/64` applied to the palette entries instead of to a gamma-curved RGB.
 The oracle (`re/tun_oracle.py`) and the port agree on every byte; the shown frame is the render of tick 14+21n (flip ring, see the scene-tick section above). The red flash at 30.0 s is the fader 0x22a7f run backwards (alpha 255 -> 0).
 
@@ -561,7 +565,7 @@ The oracle (`re/tun_oracle.py`) and the port agree on every byte; the shown fram
 - **Reciprocal rounded down.** The beat blur (`0x43d00`, `0x49bcd`) multiplies a sum by `1/n` with the x87 set to 24 bits and rounding toward zero, so a flat area gets one level darker at each blur.
 - **A flash with no script command.** Three scene changes set a value to 255 in the flip object; each flip multiplies it by `0.96^ticks` (0.8 at 72.5 s) and adds it to every channel with saturation while it is above 2.
 
-A trap when porting such code to JavaScript: `a*b` with a 53-bit constant is rounded to nearest before it can be truncated to 24 bits. When the rounded product lands exactly on a float32, the truncated result is one step too high. The port tests the sign of the exact remainder (`m()` in `web/js/scenes.js`); in one swirl frame this affected the vertices at 21 of the distances from the centre.
+A trap when porting such code to JavaScript: `a*b` with a 53-bit constant is rounded to nearest before it can be truncated to 24 bits. When the rounded product lands exactly on a float32, the truncated result is one step too high. The port tests the sign of the exact remainder (`m()` in `web/js/port/grids.js`); in one swirl frame this affected the vertices at 21 of the distances from the centre.
 
 ## 58. What it takes to make the 3D engine exact
 Eight scenes drawn by this engine (space, room, portrait, hallu twice, spikes twice, balls) now match the original frame for frame. The stages were compared one by one: matrices, lights, projected vertices, polygon list, then pixels. The last differences came from these spots:
@@ -592,3 +596,23 @@ No light table is read: the brightness of these objects comes from the environme
 ## 60. A photo that is never quite white (0x22f64, 0x35e4c)
 
 Full-screen photos go through two routines. The fade-in callback 0x22fa8 copies the photo once it is complete. The steady callback 0x22f64 has no such shortcut and always runs the mixer 0x35e4c, even at opacity 255: each channel becomes `(old*0>>8) + (new*255>>8)`, so 255 turns into 254. The white page of the last seconds is therefore 254 in the original, and only for photos shown without a fade.
+
+## 61. The screen in the screen (0x42f04, 0x60e00, 0x611bd)
+
+A material whose name starts with `feedback` gets flag 0x80. The loader passes its faces to 0x32e00, which makes the texture coordinates positive, and the polygon setup 0x42f04 then uses the *other* frame buffer as the texture, with fixed scales of 317.5 and 197.5 pixels. The buffer has 320 pixels a row, not 256, so the usual trick of packing row and column into one register does not work. The inner loop adds a whole step to a linear address instead, and picks one of two steps by the carry of the row's fraction:
+
+```
+611f0: mov ecx,[du_frac]
+611f6: add edx,ecx               ; column fraction, carry -> CF
+611f8: mov ecx,[dv_frac]
+611fe: adc edi,[ebx*4+0x21bb98]  ; ebx = 0: step, ebx = -1: step + 320 (one row more)
+61205: add eax,ecx               ; row fraction
+61207: sbb ebx,ebx               ; its carry becomes the index 0 / -1
+6120f: and edi,0xffff
+```
+
+`adc` takes the column carry and the table entry in one instruction, so there is no branch for either carry. Two side effects are visible in the picture. The row carry is computed before the loop as well as inside it, so the first carry counts twice and every later one arrives a pixel late. And the texture address starts at buffer + 0x100 bytes, so the screens show the picture 64 pixels further along the row.
+
+The fractions have 32 bits (`shl esi,12` of the 16-pixel difference), so unlike the 256-wide mappers this one loses nothing when it divides the 16-pixel step.
+
+**The particles** (0x21670) start 15 units above, below, left and right of the camera, taking the four places in turn. Their speed is `(rand/512 + view direction - 0.25) * (1..41)`, so they fly ahead of the viewer into the picture.

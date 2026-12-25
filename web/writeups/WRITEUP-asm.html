@@ -206,9 +206,9 @@ href="#38-faces-without-texture-coordinates-are-mapped-planarly-room-scene"
 id="toc-38-faces-without-texture-coordinates-are-mapped-planarly-room-scene">38.
 Faces without texture coordinates are mapped planarly (room
 scene)</a></li>
-<li><a href="#39-the-tv-scenes-bokeh-particles-emitter-0x21800"
-id="toc-39-the-tv-scenes-bokeh-particles-emitter-0x21800">39. The tv
-scene's bokeh particles (emitter 0x21800)</a></li>
+<li><a href="#39-the-tv-scenes-bokeh-particles-emitter-0x21670"
+id="toc-39-the-tv-scenes-bokeh-particles-emitter-0x21670">39. The tv
+scene's bokeh particles (emitter 0x21670)</a></li>
 <li><a
 href="#3ds-rotation-tracks-morph-ease-blob-clock-0x38dd4-0x39880-0x39c10"
 id="toc-3ds-rotation-tracks-morph-ease-blob-clock-0x38dd4-0x39880-0x39c10">3DS
@@ -285,6 +285,9 @@ textures in one pass (0x43710, 0x5e77c, 0x5ec1c)</a></li>
 <li><a href="#60-a-photo-that-is-never-quite-white-0x22f64-0x35e4c"
 id="toc-60-a-photo-that-is-never-quite-white-0x22f64-0x35e4c">60. A
 photo that is never quite white (0x22f64, 0x35e4c)</a></li>
+<li><a href="#61-the-screen-in-the-screen-0x42f04-0x60e00-0x611bd"
+id="toc-61-the-screen-in-the-screen-0x42f04-0x60e00-0x611bd">61. The
+screen in the screen (0x42f04, 0x60e00, 0x611bd)</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -694,7 +697,7 @@ U2 = cos(ph) A2 + sin(ph) B2 + 256 sin(.003 t)      V2 = -sin(ph) A2 + cos(ph) B
 single precision with chop rounding</strong> (control word PC=24 bits,
 RC=truncate): every + - * / sqrt result is truncated to a float32,
 sin/cos are not. Emulating that (<code>c()</code> in
-<code>scenes.js</code>) makes 92% of the vertices bit-exact, the rest
+<code>grids.js</code>) makes 92% of the vertices bit-exact, the rest
 differ by under 1e-4 texel; with round-to-nearest doubles nearly all of
 them were off by a few 1/65536.</p>
 <p>Blending is per 8x8 block: v = trunc(63 L/(a^2+b^2+L)) &amp; 63 with
@@ -1326,8 +1329,10 @@ the same read (0.1 s before: 147.5 s 23 -&gt; 17, 152.5 s 23 -&gt; 16;
 0.3 s gives 14 and 19); the lag of the song position the original sees
 is evidently scene dependent (DSMI's buffer position, double-buffered
 pages), so both are fitted per scene.</p>
-<h2 id="39-the-tv-scenes-bokeh-particles-emitter-0x21800">39. The tv
-scene's bokeh particles (emitter 0x21800)</h2>
+<h2 id="39-the-tv-scenes-bokeh-particles-emitter-0x21670">39. The tv
+scene's bokeh particles (emitter 0x21670)</h2>
+<p><em>History: the fits below belong to the old approximate engine. The
+scene is exact since 2026-12-25, see section 61.</em></p>
 <p>The cyan bokeh of the tv scene (158.0-172 s) is the same particle
 system as the hallu one, with another emitter (<code>0x21800</code>,
 found by tracing the rand() callers from a checkpoint at 160 s): 14
@@ -1436,6 +1441,7 @@ call (no 0.3 s offset) and the song row read 0.1 s before it. 102.5 s
 </ul>
 <h2 id="36-the-tv-feedback-faces-1578-1719-s">36. The tv feedback faces
 (157.8-171.9 s)</h2>
+<p><em>History, see section 61 for the mapper itself.</em></p>
 <p>Hooking the mapper's texel fetch (0x611d1, variant 0 of 0x60e00) in
 the emulator at 162.5 s: the texel coordinates the port computes
 (u<em>317.5, v</em>197.5, own face UVs, 320-wide linear buffer) are the
@@ -1695,10 +1701,9 @@ bit-exact (0x23528 / 0x23350)</h2>
 the darkness) is replaced by the original's integer pipeline. Grid
 0x23350: three attractors, centres
 <code>cos((tick+ph)*f*pi)*{150,90}+{160,100}</code>, every x87 operation
-rounded to single with chop (<code>c()</code> in
-<code>scenes.js</code>); per vertex
-<code>u = i*524288 + sum(dx*s/(r2+500))</code>, shade starts at
-4194303.0 and is multiplied by <code>(r2+500+5000)/15000</code> when
+rounded to single with chop (<code>c()</code> in <code>grids.js</code>);
+per vertex <code>u = i*524288 + sum(dx*s/(r2+500))</code>, shade starts
+at 4194303.0 and is multiplied by <code>(r2+500+5000)/15000</code> when
 below 1; both are stored <code>fistp</code>-truncated and
 <code>&lt;&lt;8</code>. The 8-bit cell filler 0x34db4 samples the
 256x256 index texture (<code>forcemap</code>, palette indices kept in
@@ -1740,9 +1745,9 @@ with saturation while it is above 2.</li>
 53-bit constant is rounded to nearest before it can be truncated to 24
 bits. When the rounded product lands exactly on a float32, the truncated
 result is one step too high. The port tests the sign of the exact
-remainder (<code>m()</code> in <code>web/js/scenes.js</code>); in one
-swirl frame this affected the vertices at 21 of the distances from the
-centre.</p>
+remainder (<code>m()</code> in <code>web/js/port/grids.js</code>); in
+one swirl frame this affected the vertices at 21 of the distances from
+the centre.</p>
 <h2 id="58-what-it-takes-to-make-the-3d-engine-exact">58. What it takes
 to make the 3D engine exact</h2>
 <p>Eight scenes drawn by this engine (space, room, portrait, hallu
@@ -1807,5 +1812,36 @@ opacity 255: each channel becomes
 <code>(old*0&gt;&gt;8) + (new*255&gt;&gt;8)</code>, so 255 turns into
 254. The white page of the last seconds is therefore 254 in the
 original, and only for photos shown without a fade.</p>
+<h2 id="61-the-screen-in-the-screen-0x42f04-0x60e00-0x611bd">61. The
+screen in the screen (0x42f04, 0x60e00, 0x611bd)</h2>
+<p>A material whose name starts with <code>feedback</code> gets flag
+0x80. The loader passes its faces to 0x32e00, which makes the texture
+coordinates positive, and the polygon setup 0x42f04 then uses the
+<em>other</em> frame buffer as the texture, with fixed scales of 317.5
+and 197.5 pixels. The buffer has 320 pixels a row, not 256, so the usual
+trick of packing row and column into one register does not work. The
+inner loop adds a whole step to a linear address instead, and picks one
+of two steps by the carry of the row's fraction:</p>
+<pre><code>611f0: mov ecx,[du_frac]
+611f6: add edx,ecx               ; column fraction, carry -&gt; CF
+611f8: mov ecx,[dv_frac]
+611fe: adc edi,[ebx*4+0x21bb98]  ; ebx = 0: step, ebx = -1: step + 320 (one row more)
+61205: add eax,ecx               ; row fraction
+61207: sbb ebx,ebx               ; its carry becomes the index 0 / -1
+6120f: and edi,0xffff</code></pre>
+<p><code>adc</code> takes the column carry and the table entry in one
+instruction, so there is no branch for either carry. Two side effects
+are visible in the picture. The row carry is computed before the loop as
+well as inside it, so the first carry counts twice and every later one
+arrives a pixel late. And the texture address starts at buffer + 0x100
+bytes, so the screens show the picture 64 pixels further along the
+row.</p>
+<p>The fractions have 32 bits (<code>shl esi,12</code> of the 16-pixel
+difference), so unlike the 256-wide mappers this one loses nothing when
+it divides the 16-pixel step.</p>
+<p><strong>The particles</strong> (0x21670) start 15 units above, below,
+left and right of the camera, taking the four places in turn. Their
+speed is <code>(rand/512 + view direction - 0.25) * (1..41)</code>, so
+they fly ahead of the viewer into the picture.</p>
 </body>
 </html>
