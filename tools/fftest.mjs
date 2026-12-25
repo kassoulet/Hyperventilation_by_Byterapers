@@ -12,13 +12,13 @@ if (!url) {
   await new Promise((ok, ko) => { server.on('error', ko); server.listen(HTTP, '127.0.0.1', ok); }); url = `http://127.0.0.1:${HTTP}/`;
 }
 // the tested site again on port 8349, with trouble for the music: /late/ holds the module back until 6 s after its first request, /missing/ answers 404 for it
-const TROUBLE = 8349, LATE = 6000; let asked = 0;
+const TROUBLE = 8349; let release = () => {}, held = Promise.resolve();   // late: the module is held back until the test calls release(), however long the page takes to load
 const proxy = http.createServer(async (q, r) => { const [, mode, file] = /^\/(late|missing)\/(.*)$/.exec(q.url) || []; if (!mode) { r.writeHead(404); r.end(); return; }
-  if (file.endsWith('.xm')) { if (mode === 'missing') { r.writeHead(404); r.end(); return; } asked ||= Date.now(); await sleep(LATE - (Date.now() - asked)); }
+  if (file.endsWith('.xm')) { if (mode === 'missing') { r.writeHead(404); r.end(); return; } await held; }
   try { const a = await fetch(url + file), b = Buffer.from(await a.arrayBuffer()); r.writeHead(a.status, { 'content-type': a.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b); } catch { r.writeHead(502); r.end(); } });
 await new Promise((ok, ko) => { proxy.on('error', ko); proxy.listen(TROUBLE, '127.0.0.1', ok); });
 const prof = fs.mkdtempSync(path.join(os.homedir(), 'snap/firefox/common/bhyper-test-'));
-fs.writeFileSync(path.join(prof, 'user.js'), ['media.autoplay.default", 0', 'media.autoplay.blocking_policy", 0', 'browser.shell.checkDefaultBrowser", false'].map(x => `user_pref("${x});\n`).join(''));
+fs.writeFileSync(path.join(prof, 'user.js'), ['media.autoplay.default", 0', 'media.volume_scale", "0.0"', 'media.autoplay.blocking_policy", 0', 'browser.shell.checkDefaultBrowser", false'].map(x => `user_pref("${x});\n`).join(''));
 const ff = spawn('firefox', ['--headless', '--no-remote', '--profile', prof, `--remote-debugging-port=${BIDI}`, '--width=1100', '--height=900'], { stdio: 'ignore', detached: true });
 const stop = async code => { try { process.kill(-ff.pid, 'SIGTERM'); } catch {} await sleep(2000); try { process.kill(-ff.pid, 'SIGKILL'); } catch {} await sleep(300); fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); server?.close(); proxy.close(); process.exit(code); };
 setTimeout(() => { console.log('FAIL timeout of the whole test'); stop(1); }, 220000).unref();
@@ -71,17 +71,17 @@ for (const [q, ticks, other] of [['', 1, '?fps=10'], ['?fps=70', 1, '?fps=10'], 
   check(count(equal.slice(n)) === got.length - n, `${name}: ${count(equal.slice(n))}/${got.length - n} pictures taken while playing = the frame computed in node`);
 }
 // slow and missing music
-const text = i => ev(`document.getElementById('${i}').textContent`), sound = () => ev('window.music()'), trouble = async mode => { asked = 0; await nav(`http://127.0.0.1:${TROUBLE}/${mode}/`); return ready(); };
+const text = i => ev(`document.getElementById('${i}').textContent`), sound = () => ev('window.music()'), trouble = async mode => { release(); held = new Promise(ok => { release = ok; }); const from = Date.now(); await nav(`http://127.0.0.1:${TROUBLE}/${mode}/`); const ok = await ready(); console.log(`     ${mode}: page ready after ${((Date.now() - from) / 1000).toFixed(1)} s`); return ok; };
 const until = async (f, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await f()) return true; return false; };
 check(await trouble('late') && await sound() === 'none', 'late music: player ready before the module has arrived');
 await click('go'); await sleep(500); check(await text('go') === 'Loading music...' && await clock() === 0 && await text('pp') === 'Pause', 'late music: "Loading music..." shown, clock waits');
 await seek(60); await sleep(300); check(await clock() === 60 && await sound() === 'loading', 'late music: seek to 60 s while loading');
 await click('pp'); await sleep(200); check(await text('pp') === 'Play' && await text('go') !== 'Loading music...', 'late music: second press cancels the start');
 await click('go'); await click('go'); await click('go'); check(await text('pp') === 'Pause', 'late music: three more presses, start wanted again');
-check(await until(async () => await sound() === 'ready', 9000), 'late music: arrived'); await sleep(3000);
+release(); check(await until(async () => await sound() === 'ready', 9000), 'late music: arrived'); await sleep(3000);
 { const c = await clock(), v = await ev("document.getElementById('go').style.display"); check(c >= 62 && c <= 64 && v === 'none', `late music: starts at the seek, clock ${c} s after 3 s`); }
 await click('pp'); await sleep(200); { const c = await clock(); await sleep(1000); check(await clock() === c, 'late music: pause holds the clock'); }
-await trouble('late'); await click('go'); await sleep(200); await click('go'); check(await until(async () => await sound() === 'ready', 9000), 'cancelled start: music arrives'); await sleep(1500);
+await trouble('late'); await click('go'); await sleep(200); await click('go'); release(); check(await until(async () => await sound() === 'ready', 9000), 'cancelled start: music arrives'); await sleep(1500);
 check(await clock() === 0 && await text('pp') === 'Play' && await text('go') !== '', 'cancelled start: nothing plays'); await click('go'); await sleep(3000); { const c = await clock(); check(c >= 2 && c <= 4, `cancelled start: plays when pressed again, clock ${c} s after 3 s`); }
 await trouble('missing'); await seek(30); await click('go'); await sleep(3000); { const c = await clock(); check(c >= 31 && c <= 34 && await sound() === 'failed' && /without sound/.test(await text('note')), `missing music: said so, picture runs from the seek, clock ${c} s after 3 s`); }
 await click('pp'); await sleep(200); { const c = await clock(); await sleep(1000); check(await clock() === c, 'missing music: pause holds the clock'); }
