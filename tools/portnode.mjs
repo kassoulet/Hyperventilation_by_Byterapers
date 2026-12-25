@@ -1,6 +1,6 @@
 // portnode.mjs: run the player's renderer (web/js/demo.js) in node: just enough of document/fetch/Image for Demo.load() and renderAt(). No browser needed.
 import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { Worker, isMainThread, workerData, parentPort } from 'worker_threads';
-globalThis.demoRun = { step: +(process.env.STEP || 7), seed: +(process.env.SEED || 2968709894) };   // the tools use the first reference run, 7 ticks per frame, unless STEP says otherwise (the page's default is 1). Must be set before web/js/port/run.js is loaded: import this file first
+globalThis.demoRun = { step: +(process.env.STEP || 7), seed: +(process.env.SEED || 2968709894), balls: +process.env.BALLS || undefined };   // the tools use the first reference run, 7 ticks per frame, unless STEP says otherwise (the page's default is 1). Must be set before web/js/port/run.js is loaded: import this file first
 if (!isMainThread && workerData?.run) globalThis.demoRun = workerData.run;                                // see framesOf()
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
 export function decodePNG(b) {   // 8-bit PNGs, any colour type, no interlace -> RGBA (like the browser, without colour management)

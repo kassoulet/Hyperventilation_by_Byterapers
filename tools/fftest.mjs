@@ -2,7 +2,7 @@
 // Checks: pages, images and links; no recompiled code in web/; 4:3 picture; play (clock advances with the music); pause; seeks, with the canvas compared byte for byte with the frame
 // tools/portnode.mjs computes in node for the same time; play after a seek; the default run and ?fps=10, the same way; console errors. Own profile and debug port; it stops only the browser it started.
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';
-process.env.STEP = '1'; const { loadDemo, framesOf } = await import('./portnode.mjs');   // the page's default run
+process.env.STEP = '1'; process.env.BALLS = '10'; const { loadDemo, framesOf } = await import('./portnode.mjs');   // the page's default run
 const WEB = new URL('../web/', import.meta.url).pathname, HTTP = 8347, BIDI = 9347, sleep = ms => new Promise(r => setTimeout(r, ms)); let server = null, url = process.argv[2];
 if (!url) {
   const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp' };
@@ -65,7 +65,7 @@ for (const [q, ticks, other] of [['', 1, '?fps=10'], ['?fps=70', 1, '?fps=10'], 
   for (const t of sought) { await seek(t); await sleep(400); got.push(await picture()); }
   await click('go'); await sleep(2500); for (const t of [43.8, 82.6, 95, 118, 135, 158, 170, 182]) { await seek(t); for (const ms of [250, 700]) { await sleep(ms); got.push(await picture()); } }
   { const c = await clock(); check(c >= 182 && c <= 184, `${name}: play after a seek to 182 s: clock ${c} s after 1 s`); }
-  const right = await framesOf({ step: ticks, seed: 2968709894 }, got.map(g => g.tick / 70 + 1e-6)), equal = got.map((g, i) => Buffer.compare(g.pixels, right[i]) === 0), count = l => l.filter(x => x).length, n = sought.length;
+  const right = await framesOf({ step: ticks, seed: 2968709894, balls: ticks === 1 ? 10 : undefined }, got.map(g => g.tick / 70 + 1e-6)), equal = got.map((g, i) => Buffer.compare(g.pixels, right[i]) === 0), count = l => l.filter(x => x).length, n = sought.length;
   got.forEach((g, i) => { if (!equal[i]) console.log(`     tick ${g.tick} differs (${i < n ? 'seek' : 'playing'})`); });
   check(got.slice(0, n).every((g, i) => g.tick === Math.floor(sought[i] * 70 + 1e-4)) && count(equal.slice(0, n)) === n, `${name}: ${count(equal.slice(0, n))}/${n} seeks: canvas = the frame computed in node`);
   check(count(equal.slice(n)) === got.length - n, `${name}: ${count(equal.slice(n))}/${got.length - n} pictures taken while playing = the frame computed in node`);
