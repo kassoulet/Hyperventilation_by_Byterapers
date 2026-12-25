@@ -6,20 +6,27 @@ import {Engine3D} from './geometry.js';
 import {OriginalScene} from './scene3d.js';
 import {drawFlares} from './flares.js';
 import {chop} from './clock.js';
-const TEXTURED=1,ENV_ONLY=0x44,TEXTURE_AND_ENV=0x45,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
+const TEXTURED=1,ENV_ONLY=0x44,TEXTURE_AND_ENV=0x45,BUMPED=0x47,GOURAUD=3,PLAIN=1;        // shading bit 2: light the texture
 const raster=new Raster3D(W,VH),engine=new Engine3D(raster,null);                    // shared: only one scene is on screen
 // player texture (0xffBBGGRR, power of two) -> rows of 256 texels 0xRRGGBB; the coordinate scale is 0.2 texels short of the size
 function texture(im){
   const rgb=new Uint32Array(65536);for(let y=0;y<im.h;y++)for(let x=0;x<im.w;x++){const p=im.d[y*im.w+x];rgb[y*256+x]=(p&255)<<16|(p&0xff00)|(p>>16&255);}
   return {rgb,uMask:im.w-1,vMask:im.h-1,w:sub(im.w,0.2),h:sub(im.h,0.2)};}
+// height picture (palette numbers) -> slopes, x in the low byte and y in the high byte: neighbour before minus neighbour after, wrapped
+function slopes(im){
+  const h=(x,y)=>im.d[(y&255)*256+(x&255)]&255,table=new Uint16Array(65536);
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++)table[y*256+x]=(h(x-1,y)-h(x+1,y)&255)|(h(x,y-1)-h(x,y+1)&255)<<8;
+  return table;}
 export class Stage{
   // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code;
   //   over: draw on what R.fb holds; uncleared, backdrop (picture name): see render(); haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
   constructor(sc,images,look){
-    const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
-    this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.haze=look.haze?hazeTable(...look.haze):null;this.images=images;
+    this.images=images;const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
+    this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.haze=look.haze?hazeTable(...look.haze):null;
     for(const [start,set] of Object.entries(look.lights||{}))for(const L of this.scene.lights)if(L.name.startsWith(start))Object.assign(L,set);}
-  material(m,load){return {type:m.map?(m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env:load(m.refl)};}
+  material(m,load){
+    const env=load(m.refl);if(m.bump)env.bump=slopes(this.images[m.bump.replace(/\.[a-z]+$/i,'').toLowerCase()+'idx']);
+    return {type:m.map?(m.bump?BUMPED:m.refl?TEXTURE_AND_ENV:TEXTURED):ENV_ONLY,shade:m.shading===1?PLAIN:GOURAUD,twoSided:m.twoside,faceMap:m.facemap,tex:load(m.map),env};}
   // frame: 3DS frame number; previous: the one drawn before it, or null; between(engine): what the scene draws over the polygons before the flares; zoom: fovFactor()
   render(R,cameraName,frame,previous,between,zoom){
     const {scene,look}=this,camera=scene.camera(cameraName,frame,zoom),per=div(1,camera.far);

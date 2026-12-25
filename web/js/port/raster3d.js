@@ -131,11 +131,11 @@ export class Raster3D{
       if(--height===0)return;this.nextRow(P,true);
     }
   }
-  // As fillPerspective with two textures, each halved without its lowest bit and added (0x5ec1c)
+  // As fillPerspective with two textures, each halved without its lowest bit and added (0x5ec1c). env.bump: slopes at the texel of the first texture move the environment texel (0x5f24c, 0x5f5b6)
   fillBlended(P,y,height,tex,env){
     const L=this.left,[a,b,c]=this.vert,{u:U,v:V,eu:EU,ev:EV,rows,fb,zb}=this,dz=this.dz=Math.trunc(this.gradient(P.depth[a],P.depth[b],P.depth[c]));
     const gu=this.gradient(U[0],U[1],U[2]),gv=this.gradient(V[0],V[1],V[2]),gz=this.gradient(P.iz[a],P.iz[b],P.iz[c]),ge=this.gradient(EU[0],EU[1],EU[2]),gf=this.gradient(EV[0],EV[1],EV[2]);
-    const A=colours(tex),B=colours(env),{uMask:au,vMask:av}=tex,{uMask:bu,vMask:bv}=env;
+    const A=colours(tex),B=colours(env),{uMask:au,vMask:av}=tex,{uMask:bu,vMask:bv,bump}=env;
     for(;;y++){
       const x0=ceilFix(L.x),n=(ceilFix(this.right.x)-x0)|0;
       if(n>0&&rows&&!rows[y])this.depthOnly(y*this.w+(x0>>16),n>>>16);
@@ -147,7 +147,9 @@ export class Raster3D{
           const u1=toInt(mul(u,w)),v1=toInt(mul(v,w)),e1=toInt(mul(e,w)),f1=toInt(mul(f,w)),du=(u1-u0|0)>>4,dv=(v1-v0|0)>>4,de=(e1-e0|0)>>4,df=(f1-f0|0)>>4;
           for(let k=Math.min(left,SPAN);k>0;k--,o++){
             const depth=(z>>>6)&0xffff;
-            if(depth<zb[o]){zb[o]=depth;fb[o]=(A[((v0>>>16)&av)*256+((u0>>>16)&au)]&0xfefefe)+(B[((f0>>>16)&bv)*256+((e0>>>16)&bu)]&0xfefefe)>>>1;}
+            if(depth<zb[o]){zb[o]=depth;
+              const at=((v0>>>16)&av)*256+((u0>>>16)&au),slope=bump?bump[at]:0;
+              fb[o]=(A[at]&0xfefefe)+(B[((f0>>>16)+(slope>>>8)&bv)*256+((e0>>>16)+(slope&255)&bu)]&0xfefefe)>>>1;}
             z=(z+dz)|0;u0=(u0+du)|0;v0=(v0+dv)|0;e0=(e0+de)|0;f0=(f0+df)|0;
           }
           u0=u1;v0=v1;e0=e1;f0=f1;

@@ -4,7 +4,7 @@ import {add,sub,mul,div} from './fp.js';
 import {VertexPool} from './raster3d.js';
 const TRANSFORMED=1,PROJECTED=2,LIT=4;                                       // vertex state bits
 const TOP=1,BOTTOM=2,RIGHT=4,LEFT=8,NEAR=0x10,FAR=0x20,OUTSIDE=0x3f;         // clip flags, one bit per frustum plane
-const BLENDED=5;                                                             // face type: texture averaged with the environment picture
+const BLENDED=5,BUMPED=7;                                                             // face type: texture averaged with the environment picture
 const ENVMAP=0x40;                                                           // face type bit: environment coordinates from the vertex normal
 const MAXVERT=24000,MAXPOLY=8000,BUCKETS=5000;
 export const LIGHT_MAX=250;
@@ -134,7 +134,7 @@ export class Engine3D{
   emit(v0,v1,v2,uv,o,mat,back){
     const z=this.P.z,k=this.lens.bucketScale,d=Math.min(Math.trunc(mul(z[v0],k)),Math.trunc(mul(z[v1],k)),Math.trunc(mul(z[v2],k)));if(d<=0||d>=BUCKETS)return;
     const i=this.np++;this.pv[i*3]=v0;this.pv[i*3+1]=v1;this.pv[i*3+2]=v2;this.pback[i]=back;this.plit[i]=mat.shade&2;this.next[i]=this.bucket[d];this.bucket[d]=i;
-    this.penv[i]=(mat.type&7)===BLENDED?mat.env:null;
+    this.penv[i]=(mat.type&7)===BLENDED||(mat.type&7)===BUMPED?mat.env:null;
     if((mat.type&7)===4){this.ptex[i]=mat.env;for(let c=0;c<3;c++){const v=this.pv[i*3+c];this.puv[i*6+c*2]=this.envU[v];this.puv[i*6+c*2+1]=this.envV[v];}}
     else{this.ptex[i]=mat.tex;for(let c=0;c<6;c++)this.puv[i*6+c]=uv[o+c];}
   }

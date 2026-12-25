@@ -63,3 +63,9 @@ The object of morph.3ds has a morph track (chunk 0xB026): key = frame, object na
 `scenetest.mjs S morph Camera01 9100`: camera, positions, normals, planes, matrix all equal. Scene = grid of 0x2522c with the object drawn over it (`over`), 3DS frame = scene tick.
 Result: 128.6-132.8 s all exact; swirl row 72 -> 115 of 152, normal 1402/1858, mean 2.447.
 Last swirl (morph2.3ds, 139.8-143.7 s): geometry equal as well (`scenetest.mjs S morph2 Camera01 9905`), but its material is type 0x47, another mapper.
+
+# Session 2026-12-25 (6): last swirl, material type 0x47
+Setup 0x43910 -> mapper 0x5f24c, inner loop 0x5f5b6 = the two-texture mapper with a table of slopes read at the texel of the first texture; the two bytes are added to the environment coordinates and wrap at 256. Table checked in memory at tick 9905: `(h[x-1]-h[x+1])&255 | ((h[y-1]-h[y+1])&255)<<8` of `morbumpidx.png`, 65536 of 65536. Port: `slopes` in stage.js, `env.bump` in `fillBlended`.
+The grid 0x25738 had two faults that showed in 7 of the 38 frames (1 to 12 pixels): start shade is 3145727.0 (0x4147ffff80000000), the port had 3145727.5; `tick*0.06` rounded up to 10.5 in the JS double at tick 175 where the x87 truncates the exact product (now `m()`).
+Result: 139.8-143.7 s all exact, swirl 152/152, balls 140/140; normal 1440/1858, mean 2.432; test mode 1438/1858, 0.926.
+Left: metaballs (100.7 s; the mapper is ready, tick 7350 already has 0 differing pixels with the original's polygon list, so the work is the sampler 0x24698 and mesher 0x3697c), tv (157.8 s, material without texture), flesh (172 s; same mapper as the last swirl).

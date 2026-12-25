@@ -325,8 +325,8 @@ Two more 3DS files are not loaded: `3DS.BAK` (offset 94904, 20713 bytes) and `PA
 
 ## 6. Port vs original
 `shots/contact_original.png` (frames of the original running under emulation, every 5 s) and `shots/contact_port.png` (the port) and the side-by-side `shots/compare_all.png`
-(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 2.45 / 255 over all 1858 displayed frames, 1402 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; eleven scenes are exact;
-the metaballs, tv and flesh scenes and the object over the last swirl are only approximations.
+(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 2.43 / 255 over all 1858 displayed frames, 1440 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; everything is exact except
+the metaballs, tv and flesh scenes, which are only approximations.
 
 
 ### Halftone scene (136.9-139.8 s) - fully reversed
@@ -335,4 +335,4 @@ Two 41x26 vertex layers (`mefis`, `forcemao`) mixed per 8x8 block through a grow
 ### Swirl scene (132.9-136.9 s) - fully reversed
 A 41x26 distortion grid (code 0x21c24) rendered twice (textures `mulju00a` and `mulju00b`, indices + palettes straight from the PNGs) and blended through shade tables: see asm section 15. The port reproduces the original's integer pipeline
 (grid in 16.16<<8, 8x8 cell interpolation, row tables) and matches the emulator's final 32-bit buffer exactly. The other sub-scenes of 128.6-143.8 s are *different code*: 136.9-139.8 is the scene initialised at 0x25c9c (render 0x25d80, textures `forcemao` + `mefis`),
-139.8-143.7 is the morph2 object with the 4-attractor grid (0x25ac8/0x25738), 128.6-132.7 starts at 0x25060; those are still the old approximation.
+139.8-143.7 is the morph2 object with the 4-attractor grid (0x25ac8/0x25738), 128.6-132.7 the morph object on a 2-attractor grid (0x254a8/0x2522c); both are exact now.

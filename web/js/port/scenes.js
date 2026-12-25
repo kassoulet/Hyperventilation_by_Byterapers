@@ -1,5 +1,5 @@
 // scenes.js - scenes whose background and 2D layer follow the original's code. start/end: song time (s) of the script records that install and replace the callback.
-import {lavaTunnel,swirl1,holeScene,swirl2,force} from '../scenes.js';
+import {lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from '../scenes.js';
 import {eventFrame,fovFactor,EVENT_GRID} from './clock.js';
 import {evalTrack} from './scene3d.js';
 import {Stage} from './stage.js';
@@ -28,6 +28,8 @@ const BALLS_ROW=2495,ballsFrame=(d,T)=>Math.trunc(12.5*(d.songRow((T-K)/70)-BALL
 const balls=start=>(d,R,tick)=>{const T=eventFrame(start,K)+tick;stage(d,'ball2',{fog:0,backdrop:'raita'}).render(R,'Camera01',ballsFrame(d,T),tick>K?ballsFrame(d,T-K):null);};
 // First swirl (callback 0x254a8): the shaded grid, then the object of morph.3ds over it, 3DS frame = scene tick
 function gridAndObject(d,R,tick){swirl1(d,R,tick);stage(d,'morph',{fog:0,over:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}
+// Last swirl (callback 0x25ac8): its own grid, and morph2.3ds in the same way
+function gridAndObject2(d,R,tick){morphBG(d,R,tick);stage(d,'morph2',{fog:0,over:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}
 // emptyLast: the scene's object is removed one frame before the next scene is installed; nothing is drawn, so the buffer still has its picture of two frames before
 export const EXACT=[
   {name:'space',start:0,end:30,render(d,R,tick){stage(d,'space2',{fog:0,uncleared:true}).render(R,'Camera01',tick,tick>K?tick-K:null);}},      // 0x20f68
@@ -42,6 +44,7 @@ export const EXACT=[
   {name:'swirl 1',start:128.49675,end:132.74307,render:gridAndObject},
   {name:'swirl',start:132.74307,end:136.71366,render(d,R,tick){swirl2(d,R,(tick+1e-6)/70);}},             // 0x21f28
   {name:'halftone',start:136.71366,end:139.80189,render(d,R,tick){force(d,R,tick/70);}},                  // 0x25d80
+  {name:'swirl 3',start:139.80189,end:143.66219,render:gridAndObject2},
   {name:'balls',start:143.66219,end:147.1916,render:balls(143.66219)},
   {name:'balls 2',start:149.94895,end:157.77983,render:balls(149.94895)},
   {name:'halftone 2',start:147.1916,end:149.94895,render(d,R,tick){force(d,R,tick/70);}},

@@ -269,19 +269,19 @@ function morphGrid(T){
     cc=(ph,fr,A,B)=>c(c(cos(c(c(tk+ph)*c(fr*P)))*A)+B),
     cd=(ph,fr,A,B)=>c(c(cos(c(c(c(tk+ph)-0.2)*c(fr*P)))*A)+B);
   const f1=Math.fround(0.0212),f2=Math.fround(0.0301),f3=Math.fround(0.0492),f4=Math.fround(0.0334);
-  const sA=(m,B)=>c(c(c(cos(c(c(tk+0.82)*0.043))*130)*K)+B),sB=(m,B)=>c(c(c(cos(c(tk*0.06))*m)*K)+B);
+  const sA=(_,B)=>c(c(c(cos(m(c(tk+0.82),0.043))*130)*K)+B),sB=(amp,B)=>c(c(c(cos(m(tk,0.06))*amp)*K)+B);
   const A=[[cc(1300,f1,35,100),cc(1030,f2,30,100),sA(0,-150)],[cd(1300,f1,35,140),cd(1030,f2,30,100),sB(100,-120)],
            [cc(120,f3,35,180),cc(710,f4,30,100),sA(0,-140)],[cd(120,f3,35,220),cd(710,f4,30,100),sB(105,-120)]];
   const NX=41,NY=26,g=new Int32Array(NX*NY*2),sh=new Int32Array(NX*NY);
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){
-    let U=0,V=0,s=3145727.5;
+    let U=0,V=0,s=3145727;
     for(const [cx,cy,st] of A){const dx=c(i*8-cx),dy=c(j*8-cy),r2=c(c(c(dx*dx)+c(dy*dy))+500),inv=c(1/r2);
       U=c(c(c(c(dx*st)*inv)+U));V=c(c(c(c(dy*st)*inv)+V));
       const f=c(r2*(1/15000));if(f<1)s=c(s*f);}
     const k=j*NX+i;g[k*2]=Math.trunc(c(i*524288+U))*256|0;g[k*2+1]=Math.trunc(c(j*524288+V))*256|0;sh[k]=(s<2048?2048:Math.trunc(s))*256|0;}
   return {g,sh};
 }
-function morphBG(d,R,T){
+export function morphBG(d,R,T){
   const tx=d.tex['blobidx'],tc=d.tex['blob'];if(!tx||!tc)return;
   const P=d.mbp||(d.mbp=palOf(tx,tc)),G=morphGrid(T),g=G.g,sh=G.sh,NX=41,idx=tx.d,fb=R.fb;
   for(let j=0;j<25;j++)for(let i=0;i<40;i++){
@@ -436,7 +436,7 @@ export const SCENES=[
  {name:'metaballs',t0:100.7,t1:114.9,tex:['envi2','isomap','metanain'],
   render(d,R,lt,t){metaballs(d,R,t,lt-0.1);}},
  {name:'photos',t0:114.9,t1:128.6,tex:['holemap0','holemap1'],render(d,R,lt,t){holeScene(d,R,Math.max(1,Math.ceil(lt*10-1e-6)));}},
- {name:'swirl',t0:128.6,t1:143.8,tex:['holemap0','holemap1','mulju00a','mulju00b','mulju00aidx','mulju00bidx','mefisidx','forcemaoidx','mefis','forcemap','forcemao','metamap0','fil','doom','envplane','blob','blobidx','mormap','morenv','morbump'],
+ {name:'swirl',t0:128.6,t1:143.8,tex:['holemap0','holemap1','mulju00a','mulju00b','mulju00aidx','mulju00bidx','mefisidx','forcemaoidx','mefis','forcemap','forcemao','metamap0','fil','doom','envplane','blob','blobidx','mormap','morenv','morbump','morbumpidx'],
   // four sub-scenes (the original's scene tick restarts at 128.6, 132.9, 136.9 and 140.0 s); textures chosen by colour (the original recolours them with palettes; sub-scene 2's hue is approximate)
   render(d,R,lt,t){if(t<132.9){swirl1(d,R,Math.max(0,Math.round(70*(t-128.6))-7));return;}if(t>=132.9&&t<136.9){swirl2(d,R,t-132.9-0.1);return;}if(t>=136.9&&t<139.8){force(d,R,t-136.9-0.1);return;}const SUB=[[128.6,'mulju00a'],[132.9,'mulju00a'],[136.9,'forcemao'],[140.0,'holemap1']];let k=0;while(k<3&&t>=SUB[k+1][0])k++;
     const T=Math.round((t-140.0)*70);morphBG(d,R,T);const {S}=S3(d,'morph2');S.pose(T);const cam=S.camera('Camera01',T);if(cam){cam.focal=cam.pfocal;drawScene(R,S,cam,d.mats('morph2'),{frame:T,t,cull:false,unlit:true});}}},
