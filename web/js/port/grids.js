@@ -220,16 +220,3 @@ function fillShaded(R,g,sh,td,shift){
 export function swirl1(d,R,T){
   const G=swirl1Grid(T);fillShaded(R,G.g,G.sh,d.tex['fil'].d,7);
 }
-// ---- iso-surface scene #2 (172-185.8 s): callbacks 0x23814 (init), 0x239bc (render), 0x23ac0 (sampler); textures metamap0 / metaenv0 / bump.png
-// 10 balls rise/fall along y by a per-frame speed and re-enter at +-1000 with a new random (x,z) (rand() = Watcom LCG, srand(time()) in the original -> the sequence below is just one valid one).
-const ISB_SPEED=[40,-20,-40,134,40,-35,50,57,-90,68];
-const lcg=(s)=>{const st={s:s>>>0};st.next=()=>{st.s=(Math.imul(st.s,0x41c64e6d)+0x3039)>>>0;return (st.s>>>16)&0x7fff;};return st;};
-// assets/isoballs.json = the reference run's initial (x,z) and re-entry (x,z) per wrap, logged from the emulator at 0x23ac0 (the original draws them from the C rand() shared with other
-// consumers, seeded by time()); beyond the logged range the Watcom LCG takes over.
-export function isoBalls(d,n){
-  const D=d.isoballs,r=lcg(D.seed),B=D.init.map(([x,z])=>[x,0,z]),W2=new Map(D.wraps.map(w=>[w[0]*10+w[1],w]));
-  for(let k=0;k<n;k++)for(let i=0;i<10;i++){const b=B[i];b[1]+=ISB_SPEED[i];let wrap=false;
-    if(b[1]>=1000){b[1]=-1000;wrap=true;}else if(!(b[1]>-1000)){b[1]=1000;wrap=true;}
-    if(wrap){const w=W2.get(k*10+i);if(w){b[0]=w[2];b[2]=w[3];}else{b[0]=r.next()%400;b[2]=r.next()%400;}}}
-  return B;
-}

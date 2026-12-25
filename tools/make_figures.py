@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the figures of the write-ups into figures/.  usage: python3 tools/make_figures.py PORT_FRAMES_DIR
 PORT_FRAMES_DIR: PNGs rendered by `node tools/shot.mjs DIR 2.5 7.5 ... 182.5`. Needs matplotlib, numpy, pillow; the golden frames come from re/golden."""
-import sys,os,glob,json
+import sys,os,glob,json,subprocess
 import numpy as np
 from PIL import Image
 import matplotlib;matplotlib.use('Agg')
@@ -76,7 +76,7 @@ for i,(n,t,el,az) in enumerate((('0room3','room (44-51 s)',30,-50),('hallu','hal
     ax.set_title(t,fontsize=9);ax.view_init(el,az);ax.set_xticks([]);ax.set_yticks([]);ax.set_zticks([])
 fig.suptitle('The 3DS scenes (meshes at one frame; red = Camera01 path)',fontsize=10);fig.tight_layout();fig.savefig(OUT+'scenes_3d.png');plt.close(fig)
 # ---- 5. beat blur timeline
-B=json.load(open(H+'/web/assets/blur.json'));fig,ax=plt.subplots(figsize=(10,2.6))
+B=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {loadDemo} from '"+os.path.abspath(H)+"/tools/portnode.mjs';const d=await loadDemo();console.log(JSON.stringify([...d.random.blur].map(([f,r])=>[f/10,r])))"]));fig,ax=plt.subplots(figsize=(10,2.6))
 ax.vlines([b[0] for b in B],0,[b[1] for b in B],color='#4c78a8',lw=1.5);ax.set_xlabel('time (s)');ax.set_ylabel('blur radius (px)');ax.set_title('Beat blur of the flip routine (0x43d00), radius per call - WRITEUP-asm.md section 37',fontsize=9)
 fig.tight_layout();fig.savefig(OUT+'blur_timeline.png');plt.close(fig)
 # ---- 6. lens flare layout (ghosts along the line through the screen centre)

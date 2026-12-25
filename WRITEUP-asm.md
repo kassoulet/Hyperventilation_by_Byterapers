@@ -399,11 +399,15 @@ The balls scene (callback `0x24bac`-style, 143.8-157.8 s) is interrupted from ab
 
 ## 31. Exact particle streams (hallu/piikit family, 72.5-93.7 s)
 
+*Now computed: see section 62. The recorded files named here are gone.*
+
 Every call of the emitter `0x1e8e8` draws its seven particles from the C library LCG state (`0x28182`: `s = s*0x41c64e6d + 0x3039`). Instead of one derived stream per emitter-frame the port now uses the original's actual seed for each of the three emitters at each of the 212 frames of that scene run (the scene tick runs on from hallu through piikit and hallu2 to piikit2; call `m` has tick `7m`) and the emitter position recorded at the call (`[emitter+0x2c..]`, original axes (x, y-up, z) = 3DS (x, z, y)); both come from `assets/pseeds.json`, dumped from the emulator (seed = state before the first `rand()` of the call). The particle field is then the original's, not just statistically alike: 82.5 s 20 -> 17, 77.5 s 10 -> 9. Mean 13.1 -> 12.8/255.
 
 ## 32. Exact spark streams in the flesh scene (172-185.8 s)
 
 *The two-call lag below was a side effect of the old references. The sparks use the same call as the balls; the emitter is now ported with its air drag (0.001) and its limit of 2000 particles.*
+
+*Now computed: see section 62. The recorded files named here are gone.*
 
 The spark emitter `0x23d48` (49 particles per frame, 7 `rand()` each) is seeded like the hallu emitters: `assets/pseeds_flesh.json` holds the LCG state before the first `rand()` of each of the 139 calls (call `m` has tick `7m`, at `172.0 + 0.1 m` s). The spark ages/positions use the call index two frames behind the ball field's (`n - 2`; empirical: 177.5 s 19 -> 14 against `n - 1`), which suggests this scene's page flipping lags two calls; the ball field keeps its own logged clock. Mean 12.83 -> 12.7/255.
 
@@ -441,6 +445,8 @@ Camera path: the first key of an open TCB position track uses the tangent `1.5*(
 ![blur timeline](figures/blur_timeline.png)
 
 
+*Now computed: see section 62. The recorded files named here are gone.*
+
 Between frames, the flip routine (`0x296fc...`, the code at `0x29947`) runs a horizontal box blur over the whole 320x200 frame while a timer (`[ebp+0x1c]`, decremented by the frame step) is positive: `0x43d00(buffer, radius, 320, 200)` calls the row blur `0x49bcd` for every row. The radius is `rand() % (param/4)`, drawn per call; row blur = running sums per channel over the window `[x-r, x+r]`, clipped at the borders and normalised by the window size (weights `1/(2r+1)` inside, the table at `0x16a214` at the edges, single-precision, `fistp` truncation). The script triggers it in bursts of 9 calls every ~1.75 s (59.4-72.5 s over the blob scene, 103.5-113.1 s over the metaballs, 114.1-115.8 s at the photos), radius up to 25 pixels, decaying to 0; the reference frames at 105.45, 107.05, 107.45 are visibly smeared. The 144 radii come from the emulator (`assets/blur.json`, call time + radius) and `Demo.applyBlur` runs after all other layers. 107.5 s 8 -> 4, 112.5 s 9 -> 8; mean 11.63 -> 11.47/255.
 
 The call's buffer argument alternates between two addresses on every call (`5864528`, `5557320`): the engine double-buffers its pages, which is where the one-to-three-call lag of the reference frames comes from (section 33).
@@ -460,6 +466,8 @@ Metaballs camera frame (100.7-114.9 s): the camera/object frame is `(order*64 + 
 ## 39. The tv scene's bokeh particles (emitter 0x21670)
 
 *History: the fits below belong to the old approximate engine. The scene is exact since 2026-12-25, see section 61.*
+
+*Now computed: see section 62. The recorded files named here are gone.*
 
 The cyan bokeh of the tv scene (158.0-172 s) is the same particle system as the hallu one, with another emitter (`0x21800`, found by tracing the rand() callers from a checkpoint at 160 s): 14 particles per 7-tick frame, positions at the corners of a quad around the emitter, colour/velocity from 8 rand() calls, life 120, size 2, gravity (0,+40,0) on the original's y. The 1974 initial states are dumped from the emulator (`assets/pseeds_tv.json`) and aged with the shared update (`ageParts`), drawn one frame behind the emitter. Mean error 10.65 -> 10.657 (neutral: 162.5 15.9 -> 17.4, 167.5 12.7 -> 11.5); the remaining tv error is the wall: the box has no UV chunk, and a planar mapping at 1/400 per unit reproduces the reference's cell size (visibly closer) but scores 0.02 worse, so it is not adopted; the FEEDBACK screens (previous frame shown on the tv faces) are still flat colour. Credits timing: the reference shows "MR.SEX GURDAN" about 0.4 s later than the port at 162.5 (sampled every 0.4 s from 160.4 to 168), a scene time offset sweep (-0.4..+0.4 s) was flat (14.4-16.5), so the cause is not the camera clock.
 
@@ -616,3 +624,20 @@ A material whose name starts with `feedback` gets flag 0x80. The loader passes i
 The fractions have 32 bits (`shl esi,12` of the 16-pixel difference), so unlike the 256-wide mappers this one loses nothing when it divides the 16-pixel step.
 
 **The particles** (0x21670) start 15 units above, below, left and right of the camera, taking the four places in turn. Their speed is `(rand/512 + view direction - 0.25) * (1..41)`, so they fly ahead of the viewer into the picture.
+
+## 62. One generator for everything (0x28182)
+
+`rand()` is the C library's: `s = s*0x41c64e6d + 0x3039`, result `(s >> 16) & 0x7fff`. The demo seeds it from the clock and then uses it for every effect. A trace of all calls of one run shows only nine users, always in the same order within a frame:
+
+| code | calls | for |
+|---|---|---|
+| 0x23ac0 | 2 per ball that leaves the box | new place of a flesh ball |
+| 0x1e8e8, 0x1f544, 0x1ee00, 0x23d48 | 8, 10, 8, 7 per new particle | hallu sparks, dust, tv confetti, flesh sparks |
+| 0x22cbe | 3 per frame and shaking sprite | place and opacity of the lyrics |
+| 0x29947 | 1 per flip while the blur counter is above 4 | blur radius |
+| 0x29888 | 200 per flip while the shake counter is above 0 | one shift per row |
+| 0x23814 | 20, once | first places of the flesh balls |
+
+How many calls each makes follows from the script and from the particle limits, never from a drawn value except the ball's own way through its box. So one number, the state at the start, fixes every random value of the run. `web/js/port/random.js` runs through the whole demo once at load (about 30 ms in node) and notes the values and states per frame, which also makes seeking free. It replaced six recorded files.
+
+**A drift hidden by the shake.** The recorded places of the word "beauty" had hidden that it also moves: sprite command 13 stores a speed in the sprite record (+0x18), -20 pixels a second here, and the updater adds it before the shake. It is the only sprite of the demo that uses it.

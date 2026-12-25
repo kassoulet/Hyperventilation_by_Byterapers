@@ -1,7 +1,7 @@
 // demo.js - the whole demo as a pure function of time: renderAt(t) (t = seconds of music, 0..~190) paints the picture of that moment into a canvas.
 import {parse3DS} from './s3ds.js';
 import {W,H,VY,VH,Raster,loadTex} from './engine.js';
-import {sceneAt} from './port/scenes.js';
+import {sceneAt,randomRun} from './port/scenes.js';
 import {EVENT_GRID,chop,shakeAt} from './port/clock.js';
 import {drawLayer,shakeRows,addHalfPicture,rowsSeen,flipFlash,spriteTable} from './port/layer2d.js';
 // frames of feedback that still show (each halves the light, so eight at most); pictures remembered while playing; times painted at load, one per 3D scene
@@ -18,14 +18,9 @@ export class Demo{
     this.script=await (await fetch(base+'script.json')).json();
     // the original's sprite table starts one 36-byte record before 0x105dfc (script_dump.py's start): record 0 is lasit.png (photo, alpha 0.45, measured against the original), the dumped table is T[1..]
     this.script.sprites.unshift({id:-1,kind:65537,alpha:0.45,flags:0,v3:1,v4:0,img:'lasit.png',x:0,y:0});
-    this.script.table=spriteTable(this.script.sprites);
+    this.script.table=spriteTable(this.script.sprites);this.random=randomRun(this.script);
     this.xm=await (await fetch(base+'xm_times.json')).json();
-    this.isoballs=await (await fetch(base+'isoballs.json')).json();
     this.mc=await (await fetch(base+'mc.json')).json();   // marching-cubes triangle table of the original (0x109120)
-    this.pseeds=await (await fetch(base+'pseeds.json')).json();   // random generator state at every particle emitter call of the reference run
-    this.pseeds.flesh=await (await fetch(base+'pseeds_flesh.json')).json();this.pseeds.tv=await (await fetch(base+'pseeds_tv.json')).json();
-    this.jit=new Map((await (await fetch(base+'jitter.json')).json()).map(r=>[r[0]*64+r[1],r]));   // per call (tick/7) and sprite slot: centre (x,y) and rand()%256 of the timed-effect updater 0x22c46-0x22dc3 (jitter rand()%range-range/2 on x and y, alpha flicker 0.9+0.2*r/256), from the emulator
-    this.blur=await (await fetch(base+'blur.json')).json();   // radius of the horizontal box blur the original's flip routine applies on the beat (0x43d00), per call
     const names=new Set(IMAGES);
     for(const s of this.script.sprites)if(s.img)names.add(s.img.replace(/\.png$/i,''));
     const files=[...new Set(FILES)];let done=0;const total=names.size+files.length;
@@ -41,7 +36,7 @@ export class Demo{
   renderAt(t){
     const K=EVENT_GRID;let T=Math.floor(t*70+1e-4);if(window.demoTest)T=21*Math.floor(T/21);   // test mode shows page 0 of the original's three pages, drawn on every third frame
     const last=this.shown;this.shown=T;this.paint(T,0);
-    const fb=this.R.fb,shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake.count,this.pseeds.shake[shake.flip]);
+    const fb=this.R.fb,shake=shakeAt(this.script.events,T,EVENT_GRID);if(shake)shakeRows(fb,shake,this.random.shake.get(Math.ceil(T/EVENT_GRID)));
     for(let i=0;i<fb.length;i++)fb[i]|=0xff000000;   // the scenes use the top byte (see addHalfPicture)
     this.u32.set(fb);this.ctx.putImageData(this.img,0,0);this.fillGap(last,T);
   }
@@ -83,13 +78,13 @@ export class Demo{
     P.set(T,{depth,needed,pixels:this.R.fb.slice(VY*W,(VY+VH)*W)});}
   // sprites, photos and fader, then the flip's beat blur, at tick T
   draw2D(T){
-    drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>{const j=this.jit.get(Math.floor(T/7)*64+id);return j?{x:j[2],y:j[3],flicker:j[4]}:null;});
-    this.applyBlur(Math.floor(T/7)/10);flipFlash(this.R.fb,T,EVENT_GRID);
+    const frame=Math.ceil(T/EVENT_GRID);                                    // the frame of the reference run that has the same sprites
+    drawLayer(this.R.fb,this.script,this.tex,T,EVENT_GRID,id=>this.random.sprites.get(frame*64+id));
+    this.applyBlur(this.random.blur.get(frame)|0);flipFlash(this.R.fb,T,EVENT_GRID);
   }
-  // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the reciprocal of the size is a float rounded toward zero (computed, or from the table 0x16a218 near the borders); the radius is random per call
-  applyBlur(t){
-    const B=this.blur;if(!B)return;let lo=0,hi=B.length;while(lo<hi){const m=(lo+hi)>>1;if(B[m][0]<t-1e-4)lo=m+1;else hi=m;}
-    const rec=B[lo];if(!rec||rec[0]-t>=0.1-1e-6||rec[1]<=0)return;const r=rec[1],fb=this.R.fb,tmp=new Uint32Array(W);
+  // 0x43d00 / 0x49bcd: horizontal box blur of every row of the 320x200 viewport, window [x-r, x+r] clipped at the borders and normalised by its size, per channel (truncated); the reciprocal of the size is a float rounded toward zero (computed, or from the table 0x16a218 near the borders); the radius is random per frame
+  applyBlur(r){
+    if(r<=0)return;const fb=this.R.fb,tmp=new Uint32Array(W);
     for(let y=0;y<VH;y++){const o=(VY+y)*W;
       for(let x=0;x<W;x++){const a=Math.max(0,x-r),b=Math.min(W-1,x+r),n=b-a+1;let sr=0,sg=0,sb=0;for(let k=a;k<=b;k++){const p=fb[o+k];sr+=p&255;sg+=(p>>8)&255;sb+=(p>>16)&255;}
         const w=chop(1/n);tmp[x]=0xff000000|((Math.trunc(chop(sb*w))&255)<<16)|((Math.trunc(chop(sg*w))&255)<<8)|(Math.trunc(chop(sr*w))&255);}

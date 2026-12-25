@@ -1,20 +1,21 @@
 // scenes.js - scenes whose background and 2D layer follow the original's code. start/end: song time (s) of the script records that install and replace the callback.
-import {isoBalls,lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from './grids.js';
+import {lavaTunnel,swirl1,morphBG,holeScene,swirl2,force} from './grids.js';
 import {chop,eventFrame,fovFactor,EVENT_GRID} from './clock.js';
 import {evalTrack,lookAt} from './scene3d.js';
 import {Stage} from './stage.js';
 import {IsoSurface} from './isosurface.js';
 import {add,sub,mul} from './fp.js';
+import {RandomRun} from './random.js';
 import {Emitter,drawParticles,SPARKS,DUST,FOUNTAIN,CONFETTI} from './particles.js';
 const K=EVENT_GRID,stages={},stage=(d,file,look)=>stages[file]??=new Stage(d.sc3[file]?.sc,d.tex,look);
 // Spikes room, piikit2.3ds (callback 0x1f45c): the 3DS frame is the number of ticks since its first installation, also when it comes back at 93.5 s. The previous frame matters for the lights only.
 const SPIKES={start:82.94118,end:86.47059,again:93.52941},spikesFrom=eventFrame(SPIKES.start,K),spikesLast=eventFrame(SPIKES.end,K)-spikesFrom,spikesAgain=eventFrame(SPIKES.again,K)-spikesFrom;
-const dust=d=>d.dust??=new Emitter(DUST,d.pseeds.dust,(j,rand)=>{const x=rand()%1000-500;return [x,-1000,rand()%1000-500];});
+const dust=d=>d.dust??=new Emitter(DUST,d.random.emitters[3],(j,rand)=>{const x=rand()%1000-500;return [x,-1000,rand()%1000-500];});
 const spikes=(d,R,camera,frame,previous)=>stage(d,'piikit2',{fog:0.9}).render(R,camera,frame,previous,engine=>drawParticles(engine,dust(d),Math.floor(frame/K),d.tex.particle));
 // The hallu room (callback 0x1e7d8): 3DS frame = trunc(1.2 * ticks since its first installation), where the constant is a little under 1.2 and a whole product falls to the frame before; also after the break for the spikes room. Three lights carry spark emitters.
 const HALLU={start:72.35294,end:SPIKES.start,again:SPIKES.end,last:SPIKES.again},halluFrom=eventFrame(HALLU.start,K),halluLast=eventFrame(HALLU.end,K)-halluFrom,halluAgain=eventFrame(HALLU.again,K)-halluFrom;
 const halluFrame=tick=>Math.max(0,Math.ceil(tick*6/5)-1),SPARK_LIGHT='particle0';
-function sparks(d,scene){return d.sparks??=[0,1,2].map(e=>{const L=scene.lights.find(l=>l.name===SPARK_LIGHT+e);return new Emitter(SPARKS,d.pseeds.seed[e],j=>[...evalTrack(L.pos,halluFrame(j*K))]);});}
+function sparks(d,scene){return d.sparks??=[0,1,2].map(e=>{const L=scene.lights.find(l=>l.name===SPARK_LIGHT+e);return new Emitter(SPARKS,d.random.emitters[e],j=>[...evalTrack(L.pos,halluFrame(j*K))]);});}
 function hallu(d,R,tick,previous){
   const zoom=fovFactor(d.script.events,tick+halluFrom,K);
   const S=stage(d,'hallu',{fog:1,lights:{[SPARK_LIGHT]:{mult:5,flare:4}}});
@@ -41,18 +42,19 @@ function metaballs(d,R,tick){
 const TV_START=157.77983;
 function tv(d,R,tick){
   const S=stage(d,'tvfin',{fog:1,screens:true}),camera=call=>S.scene.camera('Camera01',call*K);
-  const confetti=d.confetti??=new Emitter(CONFETTI,d.pseeds.tv,
+  const confetti=d.confetti??=new Emitter(CONFETTI,d.random.emitters[4],
     (call,rand,i)=>{const {view,pos}=camera(call),axis=i&2?0:3,move=i&1?add:sub;return [0,1,2].map(k=>move(pos[k],mul(view[axis+k],15)));},
     (call,rand)=>{const {view}=camera(call),v=[0,1,2].map(k=>add(mul(rand()%256,1/512),add(view[6+k],-0.25))),speed=add(mul(rand()%1000,0.04),1);return v.map(c=>mul(c,speed));});
   S.render(R,'Camera01',tick,tick>K?tick-K:null,engine=>drawParticles(engine,confetti,Math.floor(tick/K),d.tex.particle));}
-// The flesh (callback 0x239bc): ten balls rise and fall at their own speeds and come back at a random place (recorded, see isoBalls), with a fountain of sparks
-const FLESH_START=171.89748,FLESH_FOV=mul(chop(78*Math.PI),1/180);
+// The flesh (callback 0x239bc): ten balls rise and fall at their own speeds and come back at a random place (random.js), with a fountain of sparks
+const BALL_SPEEDS=[40,-20,-40,134,40,-35,50,57,-90,68];                    // per frame
+const FLESH_START=171.89748,FLESH_END=185.79454,FLESH_FOV=mul(chop(78*Math.PI),1/180);
 const fleshCamera=lookAt([0,0,-1000],[2,2,0],0,FLESH_FOV,5000);
 function flesh(d,R,tick){
   const S=stage(d,'flesh',{fog:0,surface(scene,stage){
     const surface=new IsoSurface(16,100,d.mc,true,stage.material({map:'metamap0',refl:'metaenv0',bump:'bump',unlit:true},stage.load));
-    return ()=>{surface.sample(isoBalls(d,Math.floor(stage.tick/K)));return {mesh:surface.build(),at:[0,0,0]};};}});
-  S.tick=tick;const sparks=d.fountain??=new Emitter(FOUNTAIN,d.pseeds.flesh,()=>[0,0,0]);
+    return ()=>{surface.sample(d.random.balls[Math.floor(stage.tick/K)]);return {mesh:surface.build(),at:[0,0,0]};};}});
+  S.tick=tick;const sparks=d.fountain??=new Emitter(FOUNTAIN,d.random.emitters[5],()=>[0,0,0]);
   S.render(R,fleshCamera,0,null,engine=>drawParticles(engine,sparks,Math.floor(tick/K),d.tex.particle));}
 // The balls (callback 0x24f08): the camera follows the music, 12.5 3DS frames per pattern row since row 0x106608. The row is the one
 // playing when the picture is drawn, one frame (7 ticks) before it is shown.
@@ -80,8 +82,8 @@ const SCENES=[
   {name:'swirl 3',start:139.80189,end:143.66219,render:gridAndObject2},
   {name:'metaballs',start:META_START,end:114.70588,render:metaballs},
   {name:'tv',start:TV_START,end:FLESH_START,screens:true,render:tv},
-  {name:'flesh',start:FLESH_START,end:185.79454,render:flesh},
-  {name:'end',start:185.79454,end:1000,render(d,R){R.fb.fill(0xffffffff);}},                             // after the script's last record; not in the reference run
+  {name:'flesh',start:FLESH_START,end:FLESH_END,render:flesh},
+  {name:'end',start:FLESH_END,end:1000,render(d,R){R.fb.fill(0xffffffff);}},                             // after the script's last record; not in the reference run
   {name:'balls',start:143.66219,end:147.1916,render:balls(143.66219)},
   {name:'balls 2',start:149.94895,end:157.77983,render:balls(149.94895)},
   {name:'halftone 2',start:147.1916,end:149.94895,render(d,R,tick){force(d,R,tick/70);}},
@@ -92,4 +94,9 @@ export function sceneAt(events,T,K){
   for(const S of SCENES){const from=eventFrame(S.start,K),to=eventFrame(S.end,K);if(T>from&&T<=to)return {render:S.render,feedback:S.feedback,screens:S.screens,empty:S.emptyLast&&T>to-K,local:T-from};}}
 // Starting times for the player's arrow keys and the test reports
 export const CHAPTERS=[['space',0],['lava tunnel',30.1],['room',44.3],['portrait',51.1],['blob',58.2],['hallu',72.55],['piikit',83.1],['hallu2',86.6],['piikit2',93.7],['metaballs',100.7],['photos',114.9],['swirl',128.6],['balls',143.8],['tv',157.8],['flesh',172.0],['end',185.8]].map(([name,t])=>({name,t}));
+// Everything that draws random numbers (random.js), in the order of the calls within a frame. draws: random numbers per particle
+const SPARK_CALLS={spec:SPARKS,draws:8,times:[[HALLU.start,HALLU.end],[HALLU.again,HALLU.last]]};
+export const randomRun=script=>new RandomRun(script.events,script.table,[SPARK_CALLS,SPARK_CALLS,SPARK_CALLS,
+  {spec:DUST,draws:10,times:[[SPIKES.start,SPIKES.end],[SPIKES.again,META_START]]},{spec:CONFETTI,draws:8,times:[[TV_START,FLESH_START]]},{spec:FOUNTAIN,draws:7,times:[[FLESH_START,FLESH_END]]}],
+  {start:FLESH_START,end:FLESH_END,speeds:BALL_SPEEDS});
 export const chapterAt=t=>CHAPTERS.findLastIndex(c=>c.t<=t);

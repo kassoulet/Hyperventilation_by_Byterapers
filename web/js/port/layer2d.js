@@ -3,6 +3,7 @@
 import {W,VY,VH} from '../engine.js';
 import {eventFrame,layerAt,photoAlpha,faderAlpha,chop} from './clock.js';
 import {add,mul} from './fp.js';
+import {nextState,valueOf} from './random.js';
 const sat=v=>v>255?255:v,floor0=v=>v<0?0:v;
 const STAMP=1,LIGHT=2;  // sprite kinds: 1 opaque with a transparent colour, 2 added to (or subtracted from) the picture
 const GREY=4,SUBTRACT=8;  // blitter flags (+0x18 of the sprite record); GREY: the 8-bit texel is the brightness itself, no palette (blue channel of the PNG)
@@ -53,14 +54,14 @@ export function addHalfPicture(fb,picture){
 }
 // centre of a sprite record: -1 / -2 in a coordinate mean the left or top / right or bottom edge; whole numbers (0x22145)
 const centre=(v,size,limit)=>v===-1?size>>1:v===-2?limit-(size>>1):v;
-// Everything the updater draws at tick T. jitter(id) returns the random numbers of this frame for the shaking sprites: {x,y,flicker 0..255} or null.
-export function drawLayer(fb,script,tex,T,K,jitter){
+// Everything the updater draws at tick T. shake(id): the random numbers of this frame for a shaking sprite, {x,y (offset),flicker 0..255} (random.js)
+export function drawLayer(fb,script,tex,T,K,shake){
   const {nodes,fader}=layerAt(script.events,T,K);
   for(const n of nodes){
     const rec=script.table[n.id],im=tex[rec.img.replace(/\.png$/i,'')];if(!im)continue;
     if(n.mode!=='show'||rec.kind>=0x10000){blendPhoto(fb,im.d,photoAlpha(n,rec.alpha),n.mode==='show');continue;}
-    let x=centre(rec.x,im.w,W),y=centre(rec.y,im.h,VH),a=rec.alpha;
-    if(rec.range){const j=jitter(n.id);if(j){x=j.x;y=j.y;a=mul(add(mul(j.flicker/256,0.2),0.9),a);}}   // 0x22d35, every step rounded down to 24 bits
+    let x=centre(rec.x,im.w,W)+n.drift,y=centre(rec.y,im.h,VH),a=rec.alpha;
+    if(rec.range){const j=shake(n.id);x+=j.x;y+=j.y;a=mul(add(mul(j.flicker/256,0.2),0.9),a);}   // 0x22d35, every step rounded down to 24 bits
     drawSprite(fb,im,x,y,rec.kind,rec.flags,a);
   }
   const f=faderAlpha(fader);if(f)blendColour(fb,f.col,f.a);
@@ -68,10 +69,10 @@ export function drawLayer(fb,script,tex,T,K,jitter){
 // script.json's dump starts 0x10 bytes into the 36-byte records of 0x105dec, so image/x/y sit one record behind kind/alpha/flags/range: put each record back together (43 sprites)
 export function spriteTable(dump){
   const out=[];for(let i=0;i<43;i++){const a=dump[i],b=dump[i+1]||{};out.push({img:a.img,x:a.x,y:a.y,kind:b.kind,alpha:b.alpha,flags:b.flags,range:b.v4});}return out;}
-// Row shake of the flip (0x29858-0x298de): row y of the screen is copied from row y-count/2+rand()%count of the finished picture. state: generator state at that flip (reference run).
+// Row shake of the flip (0x29858-0x298de): row y of the screen is copied from row y-count/2+rand()%count of the finished picture. state: generator state at that flip.
 export function shakeRows(fb,count,state){
   const picture=fb.slice(VY*W,(VY+VH)*W),up=count>>1;
-  for(let y=0;y<VH;y++){state=(Math.imul(state,0x41c64e6d)+0x3039)>>>0;const from=Math.max(0,Math.min(VH-1,y-up+(state>>>16&0x7fff)%count));fb.set(picture.subarray(from*W,(from+1)*W),(VY+y)*W);}
+  for(let y=0;y<VH;y++){state=nextState(state);const from=Math.max(0,Math.min(VH-1,y-up+valueOf(state)%count));fb.set(picture.subarray(from*W,(from+1)*W),(VY+y)*W);}
 }
 // White flash of the flip routine (0x296fc): a value set to 255 by the scene change is multiplied by base^ticks before every flip and, while above 2, added to every channel with saturation (0x41daa).
 const FLASHES=[[44.11765,0.96],[72.35294,0.8],[128.49675,0.96]];                                 // song time of the record that starts it, base

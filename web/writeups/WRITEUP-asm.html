@@ -288,6 +288,9 @@ photo that is never quite white (0x22f64, 0x35e4c)</a></li>
 <li><a href="#61-the-screen-in-the-screen-0x42f04-0x60e00-0x611bd"
 id="toc-61-the-screen-in-the-screen-0x42f04-0x60e00-0x611bd">61. The
 screen in the screen (0x42f04, 0x60e00, 0x611bd)</a></li>
+<li><a href="#62-one-generator-for-everything-0x28182"
+id="toc-62-one-generator-for-everything-0x28182">62. One generator for
+everything (0x28182)</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -1117,6 +1120,8 @@ which explains the apparent 0-3 frame jitter of individual
 captures).</p>
 <h2 id="31-exact-particle-streams-hallupiikit-family-725-937-s">31.
 Exact particle streams (hallu/piikit family, 72.5-93.7 s)</h2>
+<p><em>Now computed: see section 62. The recorded files named here are
+gone.</em></p>
 <p>Every call of the emitter <code>0x1e8e8</code> draws its seven
 particles from the C library LCG state (<code>0x28182</code>:
 <code>s = s*0x41c64e6d + 0x3039</code>). Instead of one derived stream
@@ -1135,6 +1140,8 @@ spark streams in the flesh scene (172-185.8 s)</h2>
 <p><em>The two-call lag below was a side effect of the old references.
 The sparks use the same call as the balls; the emitter is now ported
 with its air drag (0.001) and its limit of 2000 particles.</em></p>
+<p><em>Now computed: see section 62. The recorded files named here are
+gone.</em></p>
 <p>The spark emitter <code>0x23d48</code> (49 particles per frame, 7
 <code>rand()</code> each) is seeded like the hallu emitters:
 <code>assets/pseeds_flesh.json</code> holds the LCG state before the
@@ -1248,6 +1255,8 @@ engine matrix to 0.03 units at ticks 7..413 (error 14 units before).</p>
 id="37-the-beat-blur-0x43d00--0x49bcd-and-the-double-buffered-pages">37.
 The beat blur (0x43d00 / 0x49bcd) and the double-buffered pages</h2>
 <p><img src="figures/blur_timeline.png" alt="blur timeline" /></p>
+<p><em>Now computed: see section 62. The recorded files named here are
+gone.</em></p>
 <p>Between frames, the flip routine (<code>0x296fc...</code>, the code
 at <code>0x29947</code>) runs a horizontal box blur over the whole
 320x200 frame while a timer (<code>[ebp+0x1c]</code>, decremented by the
@@ -1333,6 +1342,8 @@ pages), so both are fitted per scene.</p>
 scene's bokeh particles (emitter 0x21670)</h2>
 <p><em>History: the fits below belong to the old approximate engine. The
 scene is exact since 2026-12-25, see section 61.</em></p>
+<p><em>Now computed: see section 62. The recorded files named here are
+gone.</em></p>
 <p>The cyan bokeh of the tv scene (158.0-172 s) is the same particle
 system as the hallu one, with another emitter (<code>0x21800</code>,
 found by tracing the rand() callers from a checkpoint at 160 s): 14
@@ -1843,5 +1854,65 @@ it divides the 16-pixel step.</p>
 left and right of the camera, taking the four places in turn. Their
 speed is <code>(rand/512 + view direction - 0.25) * (1..41)</code>, so
 they fly ahead of the viewer into the picture.</p>
+<h2 id="62-one-generator-for-everything-0x28182">62. One generator for
+everything (0x28182)</h2>
+<p><code>rand()</code> is the C library's:
+<code>s = s*0x41c64e6d + 0x3039</code>, result
+<code>(s &gt;&gt; 16) &amp; 0x7fff</code>. The demo seeds it from the
+clock and then uses it for every effect. A trace of all calls of one run
+shows only nine users, always in the same order within a frame:</p>
+<table>
+<thead>
+<tr>
+<th>code</th>
+<th>calls</th>
+<th>for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x23ac0</td>
+<td>2 per ball that leaves the box</td>
+<td>new place of a flesh ball</td>
+</tr>
+<tr>
+<td>0x1e8e8, 0x1f544, 0x1ee00, 0x23d48</td>
+<td>8, 10, 8, 7 per new particle</td>
+<td>hallu sparks, dust, tv confetti, flesh sparks</td>
+</tr>
+<tr>
+<td>0x22cbe</td>
+<td>3 per frame and shaking sprite</td>
+<td>place and opacity of the lyrics</td>
+</tr>
+<tr>
+<td>0x29947</td>
+<td>1 per flip while the blur counter is above 4</td>
+<td>blur radius</td>
+</tr>
+<tr>
+<td>0x29888</td>
+<td>200 per flip while the shake counter is above 0</td>
+<td>one shift per row</td>
+</tr>
+<tr>
+<td>0x23814</td>
+<td>20, once</td>
+<td>first places of the flesh balls</td>
+</tr>
+</tbody>
+</table>
+<p>How many calls each makes follows from the script and from the
+particle limits, never from a drawn value except the ball's own way
+through its box. So one number, the state at the start, fixes every
+random value of the run. <code>web/js/port/random.js</code> runs through
+the whole demo once at load (about 30 ms in node) and notes the values
+and states per frame, which also makes seeking free. It replaced six
+recorded files.</p>
+<p><strong>A drift hidden by the shake.</strong> The recorded places of
+the word "beauty" had hidden that it also moves: sprite command 13
+stores a speed in the sprite record (+0x18), -20 pixels a second here,
+and the updater adds it before the shake. It is the only sprite of the
+demo that uses it.</p>
 </body>
 </html>
