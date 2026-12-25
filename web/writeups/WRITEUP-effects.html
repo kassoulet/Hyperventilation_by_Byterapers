@@ -65,11 +65,13 @@ driven by the music</a></li>
 engine</a>
 <ul>
 <li><a
-href="#lighting-model-reverse-engineered-0x463ec-ported-in-webjsenginejs-drawscenescene3dlightsat"
-id="toc-lighting-model-reverse-engineered-0x463ec-ported-in-webjsenginejs-drawscenescene3dlightsat">Lighting
-model (reverse engineered, 0x463ec; ported in
-<code>web/js/engine.js</code>
-<code>drawScene</code>/<code>Scene3D.lightsAt</code>)</a></li>
+href="#lighting-model-reverse-engineered-0x463ec-exact-port-in-webjsportgeometryjs"
+id="toc-lighting-model-reverse-engineered-0x463ec-exact-port-in-webjsportgeometryjs">Lighting
+model (reverse engineered, 0x463ec; exact port in
+<code>web/js/port/geometry.js</code>)</a></li>
+<li><a href="#haze-holes-and-feedback-in-the-exact-scenes"
+id="toc-haze-holes-and-feedback-in-the-exact-scenes">Haze, holes and
+feedback in the exact scenes</a></li>
 <li><a
 href="#the-172-1858-s-scene-a-second-iso-surface--spark-particles-fully-reversed"
 id="toc-the-172-1858-s-scene-a-second-iso-surface--spark-particles-fully-reversed">The
@@ -153,7 +155,7 @@ never letterboxed square-pixel 16:10).</p>
 <p><img src="figures/error_per_frame.png" alt="error per frame" /></p>
 <p><em>Figure (made before 2026-12-24, not redrawn): mean absolute error
 (0-255) of the port against 37 page-0 frames of the emulated original.
-Current figures, against all 1858 displayed frames: mean 4.59, 408
+Current figures, against all 1858 displayed frames: mean 3.00, 1216
 frames exact; table in the README.</em></p>
 <p><img src="figures/compare_scenes_1.png" alt="contact sheet 1" /> <img
 src="figures/compare_scenes_2.png" alt="contact sheet 2" /></p>
@@ -356,10 +358,9 @@ labels).</li>
 script.</li>
 </ul>
 <h3
-id="lighting-model-reverse-engineered-0x463ec-ported-in-webjsenginejs-drawscenescene3dlightsat">Lighting
-model (reverse engineered, 0x463ec; ported in
-<code>web/js/engine.js</code>
-<code>drawScene</code>/<code>Scene3D.lightsAt</code>)</h3>
+id="lighting-model-reverse-engineered-0x463ec-exact-port-in-webjsportgeometryjs">Lighting
+model (reverse engineered, 0x463ec; exact port in
+<code>web/js/port/geometry.js</code>)</h3>
 <p>Per-vertex, per-channel, point lights only, no specular.
 <code>L = ambient(3DS chunk 0x2100, 0..255) + 2 + sum over lights [ smoothstep(inner, outer) * multiplier * max(0, N.D) / |D| * light colour (0..255) ]</code>,
 clamped to 250, optionally multiplied by a depth fade
@@ -378,12 +379,29 @@ the room, the five in the space dome, a few in hallu/piikit) have their
 ranges animated by the scene code:
 <code>range = base * max(0, cos(2*pi*t/1.19 + phase))</code>, four
 lights a quarter-period apart, which makes the light run down the
-corridor. That animation is not in the 3DS files; it was sampled from
-the original (<code>re/lightdump.py</code>,
-<code>tools/bake_lights.py</code> -&gt;
-<code>web/assets/lightanim.json</code>) and is replayed with linear
-interpolation. The <code>morph2</code> flesh scene never calls the
-lighter, so the port draws it unlit.</p>
+corridor. That animation is not in the 3DS files. The original's rule
+(0x45e50, <code>lightAt</code> in <code>web/js/port/scene3d.js</code>)
+is half a sine over 50 3DS frames, then dark for 50; the scenes still on
+the old engine replay samples of it
+(<code>web/assets/lightanim.json</code>). The <code>morph2</code> flesh
+scene never calls the lighter, so the port draws it unlit.</p>
+<h3 id="haze-holes-and-feedback-in-the-exact-scenes">Haze, holes and
+feedback in the exact scenes</h3>
+<ul>
+<li><strong>Haze of the room</strong>: three tables of 64 depth rows by
+256 levels (0x2a714) pull every lit texel towards purple (0x612b44),
+from 10% near the camera to 100% at the far plane. Lens flares are not
+mixed with purple but dimmed by the same share.</li>
+<li><strong>Holes in the space scene</strong>: the callback never clears
+the picture. Where two polygons leave a pixel open, the picture of two
+frames earlier shows through, because the engine draws into two buffers
+in turn.</li>
+<li><strong>Spikes room</strong>: each frame adds the previous finished
+picture at half size and half brightness into the top left quarter, so
+the pictures nest into each other.</li>
+<li><strong>Balls</strong>: the camera is not driven by time but by the
+music, 12.5 keyframes per pattern row.</li>
+</ul>
 <h3
 id="the-172-1858-s-scene-a-second-iso-surface--spark-particles-fully-reversed">The
 172-185.8 s scene: a second iso-surface + spark particles (fully
@@ -1598,11 +1616,11 @@ running under emulation, every 5 s) and
 <code>shots/contact_port.png</code> (the port) and the side-by-side
 <code>shots/compare_all.png</code> (left = port, right = original). Mean
 absolute error of the first version over those 37 frames: 50.9 / 255;
-today the normal player is at 4.59 / 255 over all 1858 displayed frames,
-408 of them exact (README): the structure (scene order, timing, sprites,
-camera paths, objects) matches; the lighting, particle looks and several
-scene-specific effects (metaballs, flesh tube) are only
-approximations.</p>
+today the normal player is at 3.00 / 255 over all 1858 displayed frames,
+1216 of them exact (README): the structure (scene order, timing,
+sprites, camera paths, objects) matches; ten scenes are exact; the blob,
+metaballs, tv and flesh scenes and the objects over two of the swirls
+are only approximations.</p>
 <h3 id="halftone-scene-1369-1398-s---fully-reversed">Halftone scene
 (136.9-139.8 s) - fully reversed</h3>
 <p>Two 41x26 vertex layers (<code>mefis</code>, <code>forcemao</code>)

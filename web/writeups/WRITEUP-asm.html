@@ -276,6 +276,9 @@ href="#57-four-details-of-the-2d-layer-that-only-an-exact-comparison-shows"
 id="toc-57-four-details-of-the-2d-layer-that-only-an-exact-comparison-shows">57.
 Four details of the 2D layer that only an exact comparison
 shows</a></li>
+<li><a href="#58-what-it-takes-to-make-the-3d-engine-exact"
+id="toc-58-what-it-takes-to-make-the-3d-engine-exact">58. What it takes
+to make the 3D engine exact</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -1720,5 +1723,40 @@ result is one step too high. The port tests the sign of the exact
 remainder (<code>m()</code> in <code>web/js/scenes.js</code>); in one
 swirl frame this affected the vertices at 21 of the distances from the
 centre.</p>
+<h2 id="58-what-it-takes-to-make-the-3d-engine-exact">58. What it takes
+to make the 3D engine exact</h2>
+<p>Eight scenes drawn by this engine (space, room, portrait, hallu
+twice, spikes twice, balls) now match the original frame for frame. The
+stages were compared one by one: matrices, lights, projected vertices,
+polygon list, then pixels. The last differences came from these
+spots:</p>
+<ul>
+<li><strong>Polygon order</strong> (0x2ae20): 5000 depth buckets, each a
+linked list filled at the head, drawn from the nearest bucket. Together
+with a 16-bit depth buffer (<code>depth&gt;&gt;6</code>) this decides
+every tie.</li>
+<li><strong>Blue lives in a register.</strong> The mappers step red,
+green and depth in memory but blue in <code>eax</code>, which is stored
+only when a pixel passes the depth test (0x5a59b) and reloaded every 16
+pixels (0x5a422). Hidden pixels at the end of a span therefore leave
+blue behind by a few steps.</li>
+<li><strong><code>fistp</code> overflow.</strong> At the end of a span
+the 16-pixel perspective step looks past the polygon's edge, where 1/z
+can be tiny. The converted value becomes 0x80000000 and the wrapped
+32-bit difference is used as the step. 36 pixels of one frame depend on
+it.</li>
+<li><strong>Unlit mappers</strong> (0x5b89c perspective, 0x5bdf7
+affine): the same span loop without the shade table, for materials whose
+shading value lacks bit 2.</li>
+<li><strong>Haze mappers</strong> (0x5b10a paletted, 0x5b212 32-bit):
+the top 6 bits of the depth select the row of three 16 KB tables, so
+haze costs one more byte load per channel and no multiplication.</li>
+<li><strong>Objects named <code>lock</code></strong> (0x4a93b) skip
+their tracks and copy the camera position into their matrix, which keeps
+the sky dome around the viewer.</li>
+<li><strong>The beat zoom outlives its scene.</strong> The flip computes
+the field-of-view factor (0x106a88) for the next frame, so the first
+hallu frame is still zoomed by the scene before it.</li>
+</ul>
 </body>
 </html>

@@ -9,7 +9,7 @@ correct display aspect is 4:3 (the port shows the 320x240 canvas at 4:3, never l
 
 ![error per frame](figures/error_per_frame.png)
 
-*Figure (made before 2026-12-24, not redrawn): mean absolute error (0-255) of the port against 37 page-0 frames of the emulated original. Current figures, against all 1858 displayed frames: mean 4.59, 408 frames exact; table in the README.*
+*Figure (made before 2026-12-24, not redrawn): mean absolute error (0-255) of the port against 37 page-0 frames of the emulated original. Current figures, against all 1858 displayed frames: mean 3.00, 1216 frames exact; table in the README.*
 
 ![contact sheet 1](figures/compare_scenes_1.png)
 ![contact sheet 2](figures/compare_scenes_2.png)
@@ -68,14 +68,20 @@ Classes seen through RTTI strings: `beSCENE, beCAMERA, beLIGHT, beMESH, beSPLINE
 * **2D**: sprites with alpha/additive blending, a global flash/fade-to-colour layer, "writer" strips (lyrics as torn tape labels).
 * **Music**: MIDAS 0.7 reads the XM; position feeds the script.
 
-### Lighting model (reverse engineered, 0x463ec; ported in `web/js/engine.js` `drawScene`/`Scene3D.lightsAt`)
+### Lighting model (reverse engineered, 0x463ec; exact port in `web/js/port/geometry.js`)
 Per-vertex, per-channel, point lights only, no specular. `L = ambient(3DS chunk 0x2100, 0..255) + 2 + sum over lights [ smoothstep(inner, outer) * multiplier * max(0, N.D) / |D| * light colour (0..255) ]`, clamped to 250,
 optionally multiplied by a depth fade `clamp(1 - z*k, 0, 1)` (on in the hallu/piikit/tv scenes: k = 0.00194, 0.00078/0.0009, 0.00068), then `texel * floor(L/4) / 64` per channel through the 64 KB shade LUT (63 light levels per channel,
 visible as banding on the room walls). The numbers were validated against the emulated original: 0.1 % agreement on a 10-light room vertex (the remainder is the rounding of the logged inputs).
 Lights carry the 3DS colour (chunk 0x0010 x255), inner/outer range (0x4659/0x465A) and multiplier (0x465B, 5.0 in hallu); a light with outer range 0 contributes nothing. The 3DS light *position* tracks are keyframed (TCB), as for objects.
 The **"flash" lights** (the amber and blue running lights in the room, the five in the space dome, a few in hallu/piikit) have their ranges animated by the scene code: `range = base * max(0, cos(2*pi*t/1.19 + phase))`,
-four lights a quarter-period apart, which makes the light run down the corridor. That animation is not in the 3DS files; it was sampled from the original (`re/lightdump.py`, `tools/bake_lights.py` -> `web/assets/lightanim.json`) and is replayed with linear interpolation.
+four lights a quarter-period apart, which makes the light run down the corridor. That animation is not in the 3DS files. The original's rule (0x45e50, `lightAt` in `web/js/port/scene3d.js`) is half a sine over 50 3DS frames, then dark for 50; the scenes still on the old engine replay samples of it (`web/assets/lightanim.json`).
 The `morph2` flesh scene never calls the lighter, so the port draws it unlit.
+
+### Haze, holes and feedback in the exact scenes
+* **Haze of the room**: three tables of 64 depth rows by 256 levels (0x2a714) pull every lit texel towards purple (0x612b44), from 10% near the camera to 100% at the far plane. Lens flares are not mixed with purple but dimmed by the same share.
+* **Holes in the space scene**: the callback never clears the picture. Where two polygons leave a pixel open, the picture of two frames earlier shows through, because the engine draws into two buffers in turn.
+* **Spikes room**: each frame adds the previous finished picture at half size and half brightness into the top left quarter, so the pictures nest into each other.
+* **Balls**: the camera is not driven by time but by the music, 12.5 keyframes per pattern row.
 
 ### The 172-185.8 s scene: a second iso-surface + spark particles (fully reversed)
 
@@ -319,8 +325,8 @@ Two more 3DS files are not loaded: `3DS.BAK` (offset 94904, 20713 bytes) and `PA
 
 ## 6. Port vs original
 `shots/contact_original.png` (frames of the original running under emulation, every 5 s) and `shots/contact_port.png` (the port) and the side-by-side `shots/compare_all.png`
-(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 4.59 / 255 over all 1858 displayed frames, 408 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; the lighting, particle looks
-and several scene-specific effects (metaballs, flesh tube) are only approximations.
+(left = port, right = original). Mean absolute error of the first version over those 37 frames: 50.9 / 255; today the normal player is at 3.00 / 255 over all 1858 displayed frames, 1216 of them exact (README): the structure (scene order, timing, sprites, camera paths, objects) matches; ten scenes are exact;
+the blob, metaballs, tv and flesh scenes and the objects over two of the swirls are only approximations.
 
 
 ### Halftone scene (136.9-139.8 s) - fully reversed

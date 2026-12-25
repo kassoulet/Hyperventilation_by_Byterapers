@@ -29,38 +29,40 @@ the music (the real XM through libopenmpt).
 Lighting is now the original's model (reverse engineered from 0x463ec: per-vertex RGB point lights with inner/outer smooth-step range, ambient from the 3DS file, depth fade, 63-level shade LUT, the animated range of the 'flash' lights sampled from the original; see `WRITEUP-effects.md`, `WRITEUP-asm.md` section 10).
 **What "exact" is measured against.** The reference is every frame the original displays in one emulated run: 1858 frames, one per 7 ticks of the 70 Hz timer, on a virtual clock. A static recompile of HYPER.EXE (`re/rc/`, offline only) reproduces the emulator's picture on all 1858 frame boundaries (page 0, 0 differing bytes) and then gives the page that is really shown, because the original flips between three pages. The older reference frames (`re/golden`) read page 0 only, so they are up to two frames old; the earlier figures of this README (5.85 on 37 tuned frames) were measured on those and understated the player's error: against the displayed frames it was 9.07.
 
-**The normal player today: 408 of 1858 displayed frames with 0 differing pixels, mean error 4.59 / 255** (`node tools/portcmp.mjs SHOWN.bin`; test mode `?test=1` against the page-0 frames: 374 of 1858, mean 3.73).
+**The normal player today: 1216 of 1858 displayed frames with 0 differing pixels, mean error 3.00 / 255** (`node tools/portcmp.mjs SHOWN.bin`; test mode `?test=1` against the page-0 frames: 1213 of 1858, mean 1.54).
 
 | Scene | From (s) | Exact frames | Mean error /255 | Before (2026-12-24) | Worst frame |
 |---|---|---|---|---|---|
-| space | 0.1 | 0 / 300 | 1.111 | 2.733 | 23.22 at 0.1 s |
-| lava tunnel | 30.1 | 141 / 142 | 0.011 | 9.309 | 1.51 at 30.1 s |
-| room | 44.3 | 1 / 68 | 5.366 | 12.917 | 14.83 at 45.4 s |
-| portrait | 51.1 | 27 / 71 | 0.912 | 1.419 | 4.50 at 51.4 s |
-| blob | 58.2 | 0 / 144 | 6.616 | 8.817 | 20.49 at 58.9 s |
-| hallu | 72.6 | 0 / 105 | 2.257 | 2.729 | 6.05 at 75.5 s |
-| piikit | 83.1 | 0 / 35 | 0.742 | 1.304 | 4.32 at 83.1 s |
-| hallu2 | 86.6 | 0 / 71 | 2.960 | 3.016 | 4.48 at 87.5 s |
-| piikit2 | 93.7 | 0 / 70 | 3.012 | 3.132 | 5.76 at 99.1 s |
-| metaballs | 100.7 | 2 / 142 | 9.279 | 12.333 | 35.41 at 114.4 s |
-| photos | 114.9 | 137 / 137 | 0.000 | 8.042 | 0.00 at 0.0 s |
-| swirl | 128.6 | 72 / 152 | 0.574 | 18.482 | 16.92 at 132.9 s |
-| balls | 143.8 | 28 / 140 | 9.977 | 16.368 | 61.50 at 150.2 s |
-| tv | 157.8 | 0 / 141 | 14.492 | 15.014 | 79.90 at 157.9 s |
+| space | 0.1 | 300 / 300 | 0.000 | 2.733 | - |
+| lava tunnel | 30.1 | 142 / 142 | 0.000 | 9.309 | - |
+| room | 44.3 | 68 / 68 | 0.000 | 12.917 | - |
+| portrait | 51.1 | 71 / 71 | 0.000 | 1.419 | - |
+| blob | 58.2 | 1 / 144 | 6.610 | 8.817 | 20.49 at 58.9 s |
+| hallu | 72.6 | 105 / 105 | 0.000 | 2.729 | - |
+| piikit | 83.1 | 35 / 35 | 0.000 | 1.304 | - |
+| hallu2 | 86.6 | 71 / 71 | 0.000 | 3.016 | - |
+| piikit2 | 93.7 | 70 / 70 | 0.000 | 3.132 | - |
+| metaballs | 100.7 | 3 / 142 | 9.206 | 12.333 | 35.41 at 114.4 s |
+| photos | 114.9 | 137 / 137 | 0.000 | 8.042 | - |
+| swirl | 128.6 | 72 / 152 | 0.569 | 18.482 | 16.88 at 132.9 s |
+| balls | 143.8 | 139 / 140 | 0.007 | 16.368 | 1.03 at 143.8 s |
+| tv | 157.8 | 2 / 141 | 13.877 | 15.014 | 22.93 at 170.6 s |
 | (gap) | 171.9 | 0 / 1 | 14.722 | 13.337 | 14.72 at 171.9 s |
-| flesh | 172.0 | 0 / 138 | 9.156 | 11.359 | 15.24 at 174.8 s |
+| flesh | 172.0 | 0 / 138 | 9.155 | 11.359 | 15.24 at 174.8 s |
 | end | 185.8 | 0 / 1 | 0.807 | 43.307 | 0.81 at 185.8 s |
 
-* Exact: the lava tunnel (30.2-44.3 s, all frames of its callback), the photos (115.0-128.6 s), the two-layer swirl (133.0-136.9 s) and both runs of the halftone (137.0-140.0 and 147.4-150.1 s), with their sprites, fades, flash and beat blur.
-* The 2D layer (sprites, photos, fades, fader), the beat blur and the white flash after three scene changes follow the original's code in every scene except the balls, where the sprites still use the older approximation. The 3D pictures under them are approximated.
+* Exact, every frame of the scene: space (0-30 s), lava tunnel, room, portrait, both hallu scenes and both spikes rooms (piikit), the photos, the two-layer swirl (133.0-136.9 s), both runs of the halftone and the balls, with their sprites, fades, flash, beat blur, row shake, particles and lens flares. The balls row shows 139 of 140 because its first frame still belongs to the last swirl.
+* These 3D scenes run on `web/js/port/scene3d.js` (3DS file to world), `geometry.js` (transform, clipping, lighting, polygon order), `raster3d.js` (span mappers) and `flares.js`/`particles.js`, written after the listing with the original's rounding. `re/rc/enginetest.mjs` and `re/rc/scenetest.mjs` compare the stages with the recompile's memory.
+* The other 3D scenes (blob, metaballs, the objects of the first and last swirl, tv, flesh) still use the older approximate engine (`web/js/engine.js`).
 * First swirl (128.6-132.8 s): the background grid is exact (equal to the original's memory on the 29 frames compared); the morph object on it is not.
 * Photo grids: camera equal on 137 of 137 calls; 164 of 730,210 grid values differ slightly (JavaScript doubles against the x87's 64-bit mantissa); no pixel differs because of it.
-* Values taken from the reference run, not computed: the sprites' random shake and flicker (`jitter.json`), the blur radii (`blur.json`), the light, flare and particle data. The original seeds its random generator from the clock.
+* Values taken from the reference run, not computed: the sprites' random shake and flicker (`jitter.json`), the blur radii (`blur.json`), the state of the random generator at each particle and row-shake call (`pseeds.json`), and in the scenes not yet exact the light, flare and particle data. The original seeds its random generator from the clock.
 * Script records take effect on the reference run's 7-tick grid, up to 86 ms later than on a machine that draws every tick. The photo background advances once per 7 ticks (10 steps a second), as before.
-* Not modelled: the shaken lines of the flip routine after 72.5 s (about 0.9 s, random).
+* Values read from the original's memory or setup code, not from the data files: the haze of the room (colour 0x612b44, share 0.1 to 1), the multiplier and flare flag of the hallu spark lights.
+* Time per frame in node on this machine: scene means 2 to 26 ms. The spikes rooms add the previous picture to the new one, so a seek there first draws up to 8 earlier frames: up to 0.07 s for nine out of ten, 0.5 s in the worst of 150 random seeks. Played at 60 Hz the first spikes room takes 7 ms (median; one frame of 56 ms at its start); on a machine that only reaches 25 frames a second the earlier frames are drawn again and 10% of the frames of the second one take more than 45 ms, over the 40 ms budget.
 
-**Approximated:** the 3D picture of every other scene. Environment/bump mapping is my own formulation; particles/flares are additive sprites; metaballs are the original's real 3D iso-surface (5 Wyvill balls, 17^3 grid, marching cubes with the original's table) but shaded with my own texture+env blend, without the translucent depth-sorted passes and blur; portrait, balls, tv and flesh scenes use guessed cameras/time offsets (flesh shape is not what the original shows); morph objects are interpolated linearly between targets (3DS track 0xB026); the yellow ball around 60-72 s uses dmoykk2. Scene windows after 100 s come from the script + frames, not the render-callback trace. TCB tangents are not normalised exactly like lib3ds; back-face culling is a guess for several files. The tv (t1 171.9) and flesh (t0 172.0) scenes leave a 0.1 s gap, not checked against the original.
-Known gaps: no text-mode menu, timing of lyric strip animation, exact particle counts. Sound is not emulated in the harness (No-Sound device forced; the 70 Hz timer and MIDAS position are injected), so original frames are ground truth for visuals only.
+**Approximated:** the 3D picture of the scenes not listed as exact. Environment/bump mapping is my own formulation; particles/flares are additive sprites; metaballs are the original's real 3D iso-surface (5 Wyvill balls, 17^3 grid, marching cubes with the original's table) but shaded with my own texture+env blend, without the translucent depth-sorted passes and blur; tv and flesh scenes use guessed cameras/time offsets (flesh shape is not what the original shows); morph objects are interpolated linearly between targets (3DS track 0xB026); the yellow ball around 60-72 s uses dmoykk2. Scene windows after 100 s come from the script + frames, not the render-callback trace. TCB tangents are not normalised exactly like lib3ds; back-face culling is a guess for several files. The tv (t1 171.9) and flesh (t0 172.0) scenes leave a 0.1 s gap, not checked against the original.
+Known gaps: no text-mode menu, timing of lyric strip animation. Sound is not emulated in the harness (No-Sound device forced; the 70 Hz timer and MIDAS position are injected), so original frames are ground truth for visuals only.
 
 **Firefox: picture slightly early.** Reading the browser's `AudioContext.outputLatency` can freeze the page for good in Firefox (cause unknown), so since 2026-12-24 the player does not read it there and the picture runs ahead of the sound by the output delay, which is not measured. Headless Firefox, load + Play + seek: 1 of 12 loads froze with the read, 0 of 30 without it.
 

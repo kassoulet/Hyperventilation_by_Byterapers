@@ -554,3 +554,14 @@ The oracle (`re/tun_oracle.py`) and the port agree on every byte; the shown fram
 - **A flash with no script command.** Three scene changes set a value to 255 in the flip object; each flip multiplies it by `0.96^ticks` (0.8 at 72.5 s) and adds it to every channel with saturation while it is above 2.
 
 A trap when porting such code to JavaScript: `a*b` with a 53-bit constant is rounded to nearest before it can be truncated to 24 bits. When the rounded product lands exactly on a float32, the truncated result is one step too high. The port tests the sign of the exact remainder (`m()` in `web/js/scenes.js`); in one swirl frame this affected the vertices at 21 of the distances from the centre.
+
+## 58. What it takes to make the 3D engine exact
+Eight scenes drawn by this engine (space, room, portrait, hallu twice, spikes twice, balls) now match the original frame for frame. The stages were compared one by one: matrices, lights, projected vertices, polygon list, then pixels. The last differences came from these spots:
+
+* **Polygon order** (0x2ae20): 5000 depth buckets, each a linked list filled at the head, drawn from the nearest bucket. Together with a 16-bit depth buffer (`depth>>6`) this decides every tie.
+* **Blue lives in a register.** The mappers step red, green and depth in memory but blue in `eax`, which is stored only when a pixel passes the depth test (0x5a59b) and reloaded every 16 pixels (0x5a422). Hidden pixels at the end of a span therefore leave blue behind by a few steps.
+* **`fistp` overflow.** At the end of a span the 16-pixel perspective step looks past the polygon's edge, where 1/z can be tiny. The converted value becomes 0x80000000 and the wrapped 32-bit difference is used as the step. 36 pixels of one frame depend on it.
+* **Unlit mappers** (0x5b89c perspective, 0x5bdf7 affine): the same span loop without the shade table, for materials whose shading value lacks bit 2.
+* **Haze mappers** (0x5b10a paletted, 0x5b212 32-bit): the top 6 bits of the depth select the row of three 16 KB tables, so haze costs one more byte load per channel and no multiplication.
+* **Objects named `lock`** (0x4a93b) skip their tracks and copy the camera position into their matrix, which keeps the sky dome around the viewer.
+* **The beat zoom outlives its scene.** The flip computes the field-of-view factor (0x106a88) for the next frame, so the first hallu frame is still zoomed by the scene before it.

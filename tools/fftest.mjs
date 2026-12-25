@@ -36,7 +36,7 @@ await nav(url); check(await ready(), 'player ready'); const ar = await ev("(()=>
 const clock = async () => { const m = /(\d+):(\d+)/.exec(await ev("document.getElementById('tm').textContent")); return +m[1] * 60 + +m[2]; }, click = i => ev(`document.getElementById('${i}').click()`);
 const seek = t => ev(`(()=>{const s=document.getElementById('seek');s.value=${Math.round(t * 10)};s.dispatchEvent(new Event('input'))})()`);
 await click('go'); await sleep(5000); const a = await clock(); check(a >= 3 && a <= 6, `play: clock ${a} s after 5 s`); await click('pp'); await sleep(200); const b = await clock(); await sleep(1500); check(await clock() === b, 'pause holds the clock');
-const d = await loadDemo(false); let bad = 0; const T = [0.9, 10, 22.3, 30.2, 35.7, 44.2, 33.7, 44.4, 48, 50.9, 55, 65, 72.6, 80, 85, 84.6, 88, 96, 105, 115.1, 120.4, 127, 118, 130, 133.5, 138.2, 141, 148.5, 146, 160, 180, 137.3];
+const d = await loadDemo(false); let bad = 0; const T = [0.9, 10, 22.3, 30.2, 35.7, 44.2, 33.7, 44.4, 48, 50.9, 55, 65, 72.6, 80, 85, 84.6, 88, 96, 105, 115.1, 120.4, 127, 118, 130, 133.5, 138.2, 141, 148.5, 146, 144.2, 153, 160, 180, 137.3];
 for (const t of T) {
   await seek(t); await sleep(120); const s = await ev("(()=>{const d=document.getElementById('c').getContext('2d').getImageData(0,0,320,240).data;let s='';for(let i=0;i<d.length;i+=8192)s+=String.fromCharCode(...d.subarray(i,i+8192));return btoa(s)})()"), g = Buffer.from(s, 'base64');
   d.renderAt(Math.round(t * 10) / 10); const w = Buffer.from(d.R.fb.buffer, d.R.fb.byteOffset, d.R.fb.byteLength); let n = 0; for (let i = 0; i < w.length; i++) if (w[i] !== g[i]) n++; if (n) { bad++; console.log(`     seek ${t}: ${n} differing bytes`); }

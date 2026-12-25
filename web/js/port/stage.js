@@ -14,7 +14,7 @@ function texture(im){
   return {rgb,uMask:im.w-1,vMask:im.h-1,w:sub(im.w,0.2),h:sub(im.h,0.2)};}
 export class Stage{
   // look: {fog: share of the light lost at the far plane, or 0; lights: {name start: {mult, flare}} set by the scene's own setup code;
-  //   uncleared: see render(); haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
+  //   uncleared, backdrop (picture name): see render(); haze: [0xRRGGBB, near, far] shares of a haze colour (see hazeTable)}
   constructor(sc,images,look){
     const cache={},load=n=>n&&images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]&&texture(images[n.replace(/\.[a-z]+$/i,'').toLowerCase()]);
     this.scene=new OriginalScene(sc,name=>cache[name]??=this.material(sc.materials[name],load));this.look=look;this.haze=look.haze?hazeTable(...look.haze):null;this.images=images;
@@ -27,7 +27,9 @@ export class Stage{
     raster.clear();raster.haze=this.haze;engine.haze=this.look.haze;engine.begin(camera,scene.ambient,look.fog?mul(per,chop(Math.fround(look.fog))):0);
     scene.draw(engine,frame,previous);engine.finish();
     // This callback does not clear the picture first: a pixel no polygon covers keeps what the buffer held, the picture of two frames ago (two buffers). R.holes counts them, R.under is that picture.
-    if(look.uncleared)for(let i=0;i<W*VH;i++)if(raster.zb[i]===0xffff){R.holes++;if(R.under){const p=R.under[i];raster.fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}}
+    // With a backdrop the callback copies a picture into the buffer first instead.
+    const under=look.backdrop?this.images[look.backdrop].d:R.under;R.holes=0;
+    if(look.uncleared||under)for(let i=0;i<W*VH;i++)if(raster.zb[i]===0xffff){if(look.uncleared)R.holes++;if(under){const p=under[i];raster.fb[i]=(p&0xff00)|(p&255)<<16|(p>>16&255);}}
     if(between)between(engine);
     drawFlares(engine,scene.flaresAt(frame),this.images);
     for(let i=0,o=VY*W;i<W*VH;i++,o++){const p=raster.fb[i];R.fb[o]=(p&0xff00ff00)|(p&255)<<16|(p>>16&255);}
