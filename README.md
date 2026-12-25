@@ -79,39 +79,41 @@ The frames that still differ, one and three, have one wrong pixel each in the tv
 
 Measured (2026-12-25), with the generator state the player uses:
 * against a fourth run of the original at 1 tick per frame and generator 2968709894: 13003 of 13006 frames exact (`STEP=1 node tools/portcmp.mjs OUT`), the same three frames of the tv scene as above;
-* what the player shows on a simulated 60 Hz display, 2 seconds from each of 37 places, and after 600 seeks (`STEP=1 node tools/seekcmp.mjs OUT 2 600`): 3876 pictures while playing, 2 differing (two of those three frames); 600 seeks, 0 differing;
+* what the player shows on a simulated 60 Hz display, 2 seconds from each of 37 places, and after 600 seeks (`STEP=1 node tools/seekcmp.mjs OUT 2 600`): 4180 pictures while playing, 2 differing (two of those three frames); 600 seeks, 0 differing;
 * in headless Firefox 17 seeks and 16 pictures taken while playing equal the frame computed in node (`tools/fftest.mjs`);
-* a seek takes 11 ms (median of the 600, in node), at worst 275 ms, late in the second spikes room, where up to 900 calls of the dust emitter have to be worked out.
+* a seek takes 10 ms (median of the 600, in node), at worst 220 ms, late in the second spikes room, where up to 900 calls of the dust emitter have to be worked out.
 
-Pace in headless Firefox, both modes one after the other (`node tools/pace.mjs`, `FPS=70 node tools/pace.mjs`). Other programs were running (load average 5.5 and 6.6), which lowers both columns; the figures of 59 to 61 above are from a quieter machine:
+Pace in headless Firefox, the two modes a few minutes apart (`node tools/pace.mjs`, `FPS=70 node tools/pace.mjs`). Other programs were running (load average 4.8 and 4.9 at the end of the runs), which lowers both columns; the figures of 59 to 61 above are from a quieter machine:
 
 | Spot | default: refreshes/s | gaps over 40 ms in 3 s | worst gap after the seek | `?fps=70`: refreshes/s | gaps over 40 ms in 3 s | worst gap after the seek |
 |---|---|---|---|---|---|---|
-| space | 58 | 1 of 175 | 28 ms | 59 | 1 of 178 | 21 ms |
-| lava | 61 | 0 of 182 | 20 ms | 60 | 0 of 180 | 28 ms |
-| room | 53 | 1 of 159 | 31 ms | 58 | 2 of 175 | 42 ms |
-| portrait | 59 | 0 of 177 | 26 ms | 59 | 0 of 177 | 31 ms |
-| blob | 57 | 0 of 172 | 41 ms | 57 | 1 of 172 | 63 ms |
-| hallu | 60 | 0 of 180 | 18 ms | 59 | 0 of 177 | 22 ms |
-| piikit | 59 | 2 of 177 | 56 ms | 56 | 4 of 169 | 68 ms |
-| hallu2 | 60 | 0 of 180 | 35 ms | 60 | 0 of 179 | 36 ms |
-| piikit2 | 58 | 3 of 175 | 60 ms | 59 | 1 of 178 | 93 ms |
-| metaballs | 53 | 0 of 160 | 57 ms | 59 | 1 of 176 | 30 ms |
-| photos | 60 | 0 of 181 | 20 ms | 61 | 0 of 182 | 24 ms |
-| swirl 1 | 59 | 0 of 178 | 77 ms | 60 | 1 of 180 | 23 ms |
-| swirl 2 | 59 | 1 of 177 | 24 ms | 60 | 0 of 180 | 24 ms |
-| halftone | 59 | 1 of 178 | 25 ms | 59 | 0 of 177 | 21 ms |
-| swirl 3 | 60 | 0 of 179 | 32 ms | 58 | 3 of 174 | 23 ms |
-| balls | 60 | 0 of 181 | 29 ms | 61 | 0 of 182 | 41 ms |
-| balls 2 | 61 | 0 of 182 | 25 ms | 60 | 1 of 180 | 27 ms |
-| tv | 57 | 1 of 172 | 72 ms | 58 | 3 of 173 | 65 ms |
-| tv late | 50 | 2 of 150 | 95 ms | 49 | 12 of 148 | 104 ms |
-| flesh | 53 | 2 of 160 | 46 ms | 53 | 1 of 160 | 49 ms |
-| flesh late | 49 | 1 of 146 | 37 ms | 55 | 0 of 164 | 110 ms |
+| space | 58 | 2 of 175 | 25 ms | 59 | 0 of 178 | 35 ms |
+| lava | 60 | 0 of 181 | 29 ms | 61 | 0 of 182 | 20 ms |
+| room | 56 | 5 of 169 | 24 ms | 56 | 1 of 168 | 58 ms |
+| portrait | 58 | 3 of 175 | 27 ms | 58 | 0 of 173 | 28 ms |
+| blob | 59 | 0 of 177 | 39 ms | 58 | 0 of 174 | 26 ms |
+| hallu | 60 | 0 of 179 | 22 ms | 60 | 0 of 179 | 20 ms |
+| piikit | 61 | 0 of 182 | 60 ms | 58 | 3 of 175 | 66 ms |
+| hallu2 | 60 | 0 of 179 | 25 ms | 60 | 0 of 180 | 35 ms |
+| piikit2 | 60 | 0 of 181 | 62 ms | 60 | 0 of 181 | 111 ms |
+| metaballs | 59 | 0 of 177 | 54 ms | 58 | 0 of 173 | 36 ms |
+| photos | 60 | 1 of 180 | 35 ms | 61 | 0 of 182 | 26 ms |
+| swirl 1 | 60 | 0 of 179 | 22 ms | 60 | 0 of 181 | 21 ms |
+| swirl 2 | 61 | 0 of 182 | 27 ms | 61 | 0 of 182 | 21 ms |
+| halftone | 60 | 0 of 179 | 35 ms | 60 | 1 of 181 | 22 ms |
+| swirl 3 | 60 | 0 of 181 | 24 ms | 60 | 0 of 180 | 24 ms |
+| balls | 61 | 0 of 182 | 25 ms | 61 | 0 of 182 | 19 ms |
+| balls 2 | 60 | 0 of 181 | 22 ms | 61 | 0 of 182 | 30 ms |
+| tv | 58 | 3 of 175 | 71 ms | 60 | 1 of 180 | 58 ms |
+| tv late | 58 | 1 of 175 | 113 ms | 59 | 0 of 177 | 93 ms |
+| flesh | 58 | 1 of 174 | 25 ms | 55 | 0 of 165 | 33 ms |
+| flesh late | 58 | 0 of 174 | 28 ms | 47 | 1 of 142 | 112 ms |
 
-The script's limit (at most 2% of the gaps over 40 ms) was passed at all 21 places by default and missed at two with `?fps=70`: the first spikes room and the later tv scene. Every tick there needs the picture of the tick before, so a late refresh makes the next one longer.
+The script's limit (at most 2% of the gaps over 40 ms) was missed by default in the room (5 of 169; in an earlier run 1 of 159) and nowhere with `?fps=70`. In the spikes rooms and the tv scene every tick needs the picture of the tick before. When the player falls behind there, it goes on two ticks per refresh, up to 0.2 s late, until it has caught up; every picture it shows is still one of the run.
 
-**Not covered:** other steps and generator states than these four, steps that change during a run (as on a real PC), and anything after 185.8 s.
+**A changing frame rate.** One run of the original was made with the steps 1,1,1,1,1,2 over and over (60 frames a second on average, 11148 frames; `re/rc/frames.mjs SNAP OUT 1,1,1,1,1,2`). The port can only draw runs with a fixed step. Its 70 frames/s run equals this one in 3737 of the 11148 frames, mean error 5.5 of 255 (lava tunnel 846 of 852, tv scene 0 of 852, photos 1 of 822). That shows how much the original's picture depends on the pace of the machine; it does not test the port.
+
+**Not covered:** other steps and generator states than these four, the port at a frame rate that changes during a run (as on a real PC), and anything after 185.8 s.
 Known gaps: no text-mode menu, timing of lyric strip animation. Sound is not emulated in the harness (No-Sound device forced; the 70 Hz timer and MIDAS position are injected), so original frames are ground truth for visuals only.
 
 **Firefox: picture slightly early.** Reading the browser's `AudioContext.outputLatency` can freeze the page for good in Firefox (cause unknown), so since 2026-12-24 the player does not read it there and the picture runs ahead of the sound by the output delay, which is not measured. Headless Firefox, load + Play + seek: 1 of 12 loads froze with the read, 0 of 30 without it.

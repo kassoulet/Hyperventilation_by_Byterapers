@@ -4,8 +4,8 @@ import {W,H,VY,VH,Raster,loadTex} from './engine.js';
 import {sceneAt,randomRun} from './port/scenes.js';
 import {EVENT_GRID,chop,shakeAt} from './port/clock.js';
 import {drawLayer,shakeRows,addHalfPicture,rowsSeen,flipFlash,spriteTable} from './port/layer2d.js';
-// frames of feedback that still show (each halves the light, so eight at most); frames of screens in screens prepared ahead (more is seldom visible); pictures remembered while playing; times painted at load, one per 3D scene
-const FEEDBACK_DEPTH=8,SCREENS_DEPTH=11,PICTURES=24,WARM_UP=[1,45,60,73,83.1,93,100,102,130,141,144,160,175];
+// LATE: see Demo.playEveryTick (0.2 s); frames of feedback that still show (each halves the light, so eight at most); frames of screens in screens prepared ahead (more is seldom visible); pictures remembered while playing; times painted at load, one per 3D scene
+const LATE=14,FEEDBACK_DEPTH=8,SCREENS_DEPTH=11,PICTURES=24,WARM_UP=[1,45,60,73,83.1,93,100,102,130,141,144,160,175];
 // Gaps between polygons show the picture of two frames before (Stage.render), and where that has a gap at the same pixel, the one before it. Counted over all frames: never in the 7-tick run, up to 7 deep at one tick per frame
 const HOLES_DEPTH=EVENT_GRID===7?1:8;
 // images used by the scenes themselves: materials of the 3DS files, grids, backdrops, sprites of flares and particles
@@ -49,11 +49,17 @@ export class Demo{
   // picture at a time in what is left of `budget` ms (`most` while ticks are left out). The same work paints ticks that the display skipped, which are needed 7 ticks later. Every picture shown is the one renderAt gives.
   play(t,budget,most){
     const start=performance.now(),now=Math.floor(t*70+1e-4);
-    if(EVENT_GRID===1){if(now!==this.shown)this.renderAt(t);return;}         // a single chain: only the one or two ticks that the display skipped have to be painted as well
+    if(EVENT_GRID===1){this.playEveryTick(now);return;}
     let T=now;while(T>this.shown&&T>now-2*EVENT_GRID&&!this.ready(T))T--;
     if(T>this.shown||now<this.shown||now-this.shown>=2*EVENT_GRID)this.renderAt((T>this.shown?T:now)/70+1e-6);
     const until=start+(this.shown<now?most:budget);let step=0;do{const from=performance.now();if(!this.prepare(now))break;step=performance.now()-from;}while(performance.now()+step<until);
   }
+  // For playing at one tick per frame, where there is a single chain: the ticks that the display skipped have to be painted as well. After a hiccup that would be up to ten pictures at once,
+  // which makes the next refresh late in turn. So it goes on two ticks per refresh, a little late, until it has caught up; when it is more than LATE ticks behind it jumps.
+  playEveryTick(now){
+    if(now===this.shown)return;
+    const next=this.shown+2,catchUp=now>next&&now-this.shown<=LATE&&!window.demoTest&&usesEarlier(sceneAt(this.script.events,now,1));
+    this.renderAt((catchUp?next:now)/70+1e-6);}
   // The picture before tick T as far as it is prepared: {steps: pictures still to paint, next: the first of them, left: how many frames that one is before T}
   chain(T){
     const S=sceneAt(this.script.events,T,EVENT_GRID);if(!usesEarlier(S))return {steps:0};
